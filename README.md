@@ -64,3 +64,7 @@ Either enter your Azure Speech `Key 1` and region (`canadacentral`) in **Fluovox
 node tests/unit_tests.mjs
 python3 tests/verify_extension.py
 ```
+
+## License
+
+Fluovox is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for bundled open-source attributions.

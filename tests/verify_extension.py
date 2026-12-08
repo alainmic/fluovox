@@ -11,7 +11,7 @@ import wave
 import io
 from pathlib import Path
 
-ROOT = Path("/storage/emulated/10/Antigravity/fluovox")
+ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "extension"
 errors = []
 checks = 0

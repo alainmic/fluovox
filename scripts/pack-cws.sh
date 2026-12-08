@@ -44,6 +44,12 @@ with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compressle
             continue
         zf.write(p, arcname=rel)
         count += 1
+    # Include LICENSE and THIRD_PARTY_LICENSES.md inside the distributed extension bundle
+    for lic in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
+        lic_path = root / lic
+        if lic_path.is_file():
+            zf.write(lic_path, arcname=lic)
+            count += 1
 
 # Post-package security audit on the generated zip
 with zipfile.ZipFile(zip_path, "r") as zf:

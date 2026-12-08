@@ -68,6 +68,6 @@ The Chrome Web Store requires a public `https://` Privacy Policy URL.
 - **Small promo tile (`440×280` PNG/JPEG):** Optional for Unlisted/Private, recommended for Public listing.
 - **Category:** *Accessibility* (or *Education*)
 - **Visibility:**
-  - **Private** (specific Google accounts or a Google Workspace school domain) — fastest way to share exclusively with your son / school
+  - **Private** (specific Google accounts or a Google Workspace school domain) — fastest way to share exclusively with a specific family, classroom, or school
   - **Unlisted** (anyone with the direct link can install, hidden from public search)
   - **Public** (discoverable by everyone on the Chrome Web Store)
