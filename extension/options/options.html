@@ -409,6 +409,34 @@
         <input type="checkbox" id="showKaraokeStrip" checked />
       </div>
     </section>
+
+    <!-- 5. Writing Assist (Lexibar-inspired) -->
+    <section class="card">
+      <h2>✍️ 4. Aide à l'écriture (Prédicteur phonétique &amp; Homophones)</h2>
+      <p class="subtitle">Reconnaît l'orthographe phonétique (ex. <em>farmasi → pharmacie</em>, <em>wazo → oiseau</em>, <em>bikoz → because</em>) 100 % hors-ligne avec indices visuels pour les homophones.</p>
+
+      <div class="toggle-row">
+        <div>
+          <span>Activer le prédicteur phonétique dans les champs de texte web</span>
+          <small>S'affiche automatiquement sur Google Classroom, Gmail, formulaires et quiz (pour Google Docs, utilise le Panneau latéral → ✍️ Écriture)</small>
+        </div>
+        <input type="checkbox" id="enableWritingAssist" checked />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <span>Écoute au survol des mots suggérés (🔊)</span>
+          <small>Prononce automatiquement le mot survolé pour confirmer le bon choix à l'oreille</small>
+        </div>
+        <input type="checkbox" id="speakCandidateOnHover" checked />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <span>Écho de phrase automatique après un point (. ! ?)</span>
+          <small>Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille</small>
+        </div>
+        <input type="checkbox" id="echoSentenceOnPeriod" />
+      </div>
+    </section>
   </div>
 
   <script type="module" src="./options.js"></script>

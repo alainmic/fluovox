@@ -1,8 +1,13 @@
-import { getPlatformShortcuts } from '../shared/config.js';
+import { getPlatformShortcuts, loadSettings, saveSettings } from '../shared/config.js';
 
 const KEYS = getPlatformShortcuts();
 
 const el = {
+  tabRead: document.getElementById('tabRead'),
+  tabWrite: document.getElementById('tabWrite'),
+  paneRead: document.getElementById('paneRead'),
+  paneWrite: document.getElementById('paneWrite'),
+
   playBtn: document.getElementById('playBtn'),
   stopBtn: document.getElementById('stopBtn'),
   prevBtn: document.getElementById('prevBtn'),
@@ -15,13 +20,24 @@ const el = {
   openReaderBtn: document.getElementById('openReaderBtn'),
   notice: document.getElementById('notice'),
   karaokeBox: document.getElementById('karaokeBox'),
+  copyShortcut: document.getElementById('copyShortcut'),
+
   writeInput: document.getElementById('writeInput'),
+  writeLangBadge: document.getElementById('writeLangBadge'),
+  echoCheck: document.getElementById('echoCheck'),
+  predHeaderLabel: document.getElementById('predHeaderLabel'),
+  predList: document.getElementById('predList'),
   readTextareaBtn: document.getElementById('readTextareaBtn'),
-  clearTextareaBtn: document.getElementById('clearTextareaBtn'),
-  copyShortcut: document.getElementById('copyShortcut')
+  copyWriteBtn: document.getElementById('copyWriteBtn'),
+  clearTextareaBtn: document.getElementById('clearTextareaBtn')
 };
 
 if (el.copyShortcut) el.copyShortcut.textContent = KEYS.copy;
+
+let settings = {
+  echoSentenceOnPeriod: false,
+  speakCandidateOnHover: true
+};
 
 let state = {
   status: 'idle',
@@ -36,7 +52,27 @@ let state = {
 };
 
 let renderedSessionId = -1;
+let currentPredictions = [];
+let currentPredLang = 'fr';
+let currentWordBounds = null; // { start, end }
+let hoverSpeakTimer = null;
 
+// --- Tab Switching ---
+function switchTab(tab) {
+  const isWrite = tab === 'write';
+  el.tabRead.classList.toggle('active', !isWrite);
+  el.tabWrite.classList.toggle('active', isWrite);
+  el.paneRead.classList.toggle('active', !isWrite);
+  el.paneWrite.classList.toggle('active', isWrite);
+  if (isWrite) {
+    el.writeInput.focus();
+  }
+}
+
+el.tabRead.addEventListener('click', () => switchTab('read'));
+el.tabWrite.addEventListener('click', () => switchTab('write'));
+
+// --- Karaoke Rendering ---
 function renderSentences() {
   if (!state.sentences || !state.sentences.length) return;
 
@@ -148,6 +184,210 @@ function renderControls() {
   renderSentences();
 }
 
+// --- Lexibar-inspired Phonetic Prediction Logic ---
+function getWordAtCursor(textarea) {
+  const pos = textarea.selectionStart ?? 0;
+  const val = textarea.value;
+  // Walk backwards to start of current word
+  let start = pos;
+  while (start > 0 && /[A-Za-zÀ-ÖØ-öø-ÿ'’\-]/.test(val[start - 1])) {
+    start--;
+  }
+  let end = pos;
+  while (end < val.length && /[A-Za-zÀ-ÖØ-öø-ÿ'’\-]/.test(val[end])) {
+    end++;
+  }
+  const word = val.slice(start, pos); // Text typed up to caret
+  return { word, start, end };
+}
+
+function speakWord(word, lang) {
+  if (!word) return;
+  chrome.runtime.sendMessage({
+    type: 'LISEUR_SPEAK_WORD',
+    word,
+    lang: lang || currentPredLang || 'fr'
+  }).catch(() => {});
+}
+
+function insertPrediction(displayWord) {
+  if (!currentWordBounds) return;
+  const val = el.writeInput.value;
+  const before = val.slice(0, currentWordBounds.start);
+  const after = val.slice(currentWordBounds.end);
+  const needsSpace = !after || !/^[\s.,!?;:]/.test(after);
+  const inserted = displayWord + (needsSpace ? ' ' : '');
+  el.writeInput.value = before + inserted + after;
+  const nextCaret = before.length + inserted.length;
+  el.writeInput.focus();
+  el.writeInput.setSelectionRange(nextCaret, nextCaret);
+  currentPredictions = [];
+  renderPredictions([]);
+}
+
+function renderPredictions(predictions, query = '') {
+  currentPredictions = predictions;
+  el.predList.innerHTML = '';
+
+  if (!predictions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'pred-empty';
+    empty.innerHTML = query
+      ? `Aucune suggestion trouvée pour « <strong>${query}</strong> ».`
+      : `Commence à taper un mot ci-dessus : Fluovox reconnaît l'orthographe phonétique en français et en anglais, et affiche des indices visuels pour les homophones (ex. <em>verre 🥛 / vert 🟩 / ver 🪱</em>).`;
+    el.predList.appendChild(empty);
+    return;
+  }
+
+  predictions.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'pred-item';
+    row.dataset.index = String(idx);
+
+    const num = document.createElement('span');
+    num.className = 'pred-num';
+    num.textContent = String(idx + 1);
+
+    const wordSpan = document.createElement('span');
+    wordSpan.className = 'pred-word';
+    wordSpan.textContent = item.displayWord;
+
+    const clueSpan = document.createElement('span');
+    clueSpan.className = 'pred-clue';
+    clueSpan.textContent = item.icon || item.clue ? `${item.icon ? item.icon + ' ' : ''}${item.clue}` : '';
+
+    const speakBtn = document.createElement('button');
+    speakBtn.className = 'pred-speak';
+    speakBtn.textContent = '🔊';
+    speakBtn.title = 'Écouter ce mot';
+    speakBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    speakBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      speakWord(item.word, currentPredLang);
+    });
+
+    row.addEventListener('mousedown', (e) => e.preventDefault());
+    row.addEventListener('click', () => insertPrediction(item.displayWord));
+
+    // Gentle hover-to-hear (Lexibar "écoute au survol")
+    row.addEventListener('mouseenter', () => {
+      if (!settings.speakCandidateOnHover) return;
+      if (hoverSpeakTimer) clearTimeout(hoverSpeakTimer);
+      hoverSpeakTimer = setTimeout(() => {
+        speakWord(item.word, currentPredLang);
+      }, 340);
+    });
+    row.addEventListener('mouseleave', () => {
+      if (hoverSpeakTimer) {
+        clearTimeout(hoverSpeakTimer);
+        hoverSpeakTimer = null;
+      }
+    });
+
+    row.append(num, wordSpan, clueSpan, speakBtn);
+    el.predList.appendChild(row);
+  });
+}
+
+function triggerPrediction() {
+  const { word, start, end } = getWordAtCursor(el.writeInput);
+  currentWordBounds = { start, end };
+  if (word.length < 2) {
+    renderPredictions([]);
+    return;
+  }
+
+  const langChoice = state.languageMode || 'auto';
+  chrome.runtime.sendMessage(
+    {
+      type: 'LISEUR_PREDICT_WORD',
+      query: word,
+      context: el.writeInput.value,
+      lang: langChoice,
+      limit: 6
+    },
+    (resp) => {
+      if (chrome.runtime.lastError || !resp?.ok) return;
+      currentPredLang = resp.lang || 'fr';
+      el.writeLangBadge.textContent = `Prédicteur : ${currentPredLang === 'en' ? 'EN (ESL)' : 'FR-QC'}`;
+      renderPredictions(resp.predictions || [], word);
+    }
+  );
+}
+
+function maybeEchoCompletedSentence(inputVal, caretPos) {
+  if (!settings.echoSentenceOnPeriod) return;
+  const beforeCaret = inputVal.slice(0, caretPos);
+  // Trigger when student finishes a sentence with . ! ? followed by space or newline
+  if (!/[.!?]\s$/.test(beforeCaret)) return;
+  const trimmed = beforeCaret.trim();
+  const match = trimmed.match(/([^.!?\n]+[.!?])$/);
+  if (match && match[1].trim().length >= 3) {
+    chrome.runtime.sendMessage({
+      type: 'LISEUR_READ_TEXT',
+      text: match[1].trim(),
+      sourceType: 'reader',
+      overrideLang: state.languageMode === 'auto' ? null : state.languageMode
+    });
+  }
+}
+
+el.writeInput.addEventListener('input', () => {
+  triggerPrediction();
+  maybeEchoCompletedSentence(el.writeInput.value, el.writeInput.selectionStart ?? el.writeInput.value.length);
+});
+
+el.writeInput.addEventListener('click', triggerPrediction);
+el.writeInput.addEventListener('keyup', (e) => {
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    triggerPrediction();
+  }
+});
+
+// Keyboard shortcuts Alt+1..Alt+6 to pick suggestions cleanly without touching mouse
+el.writeInput.addEventListener('keydown', (e) => {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '6') {
+    const idx = Number(e.key) - 1;
+    if (currentPredictions[idx]) {
+      e.preventDefault();
+      insertPrediction(currentPredictions[idx].displayWord);
+    }
+  }
+});
+
+el.echoCheck.addEventListener('change', async () => {
+  settings.echoSentenceOnPeriod = el.echoCheck.checked;
+  await saveSettings({ echoSentenceOnPeriod: el.echoCheck.checked });
+});
+
+el.readTextareaBtn.addEventListener('click', () => {
+  const txt = el.writeInput.value.trim();
+  if (!txt) return;
+  switchTab('read');
+  chrome.runtime.sendMessage({ type: 'LISEUR_READ_TEXT', text: txt, sourceType: 'reader' });
+});
+
+el.copyWriteBtn.addEventListener('click', async () => {
+  const txt = el.writeInput.value.trim();
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    const orig = el.copyWriteBtn.textContent;
+    el.copyWriteBtn.textContent = '✓ Copié!';
+    setTimeout(() => { el.copyWriteBtn.textContent = orig; }, 1800);
+  } catch {
+    el.writeInput.select();
+    document.execCommand('copy');
+  }
+});
+
+el.clearTextareaBtn.addEventListener('click', () => {
+  el.writeInput.value = '';
+  renderPredictions([]);
+  el.writeInput.focus();
+});
+
+// --- Playback Controls ---
 el.playBtn.addEventListener('click', async () => {
   if (state.status === 'playing') {
     chrome.runtime.sendMessage({ type: 'LISEUR_PAUSE' });
@@ -161,9 +401,10 @@ el.playBtn.addEventListener('click', async () => {
         el.notice.classList.add('show');
         return;
       }
+      switchTab('read');
       chrome.runtime.sendMessage({ type: 'LISEUR_READ_TEXT', text: clip, sourceType: 'clipboard' });
     } catch {
-      el.notice.textContent = 'Impossible de lire le presse-papiers ici — colle ton texte dans la boîte ci-dessous!';
+      el.notice.textContent = 'Impossible de lire le presse-papiers ici — passe à l’onglet ✍️ Écriture!';
       el.notice.classList.add('show');
     }
   }
@@ -189,22 +430,15 @@ el.presets.querySelectorAll('.preset-btn').forEach((btn) => {
 el.langBtn.addEventListener('click', () => {
   const order = ['auto', 'fr', 'en'];
   const next = order[(order.indexOf(state.languageMode || 'auto') + 1) % order.length];
+  state.languageMode = next;
   chrome.runtime.sendMessage({ type: 'LISEUR_SET_LANG_MODE', mode: next });
+  if (el.paneWrite.classList.contains('active')) {
+    triggerPrediction();
+  }
 });
 
 el.settingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 el.openReaderBtn.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'LISEUR_OPEN_READER' }));
-
-el.readTextareaBtn.addEventListener('click', () => {
-  const txt = el.writeInput.value.trim();
-  if (!txt) return;
-  chrome.runtime.sendMessage({ type: 'LISEUR_READ_TEXT', text: txt, sourceType: 'reader' });
-});
-
-el.clearTextareaBtn.addEventListener('click', () => {
-  el.writeInput.value = '';
-  el.writeInput.focus();
-});
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'LISEUR_STATE_UPDATE' && msg.state) {
@@ -221,9 +455,18 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 
-chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {
-  if (resp?.ok && resp.state) {
-    state = { ...state, ...resp.state };
-    renderControls();
+// Boot
+(async function init() {
+  settings = await loadSettings();
+  el.echoCheck.checked = Boolean(settings.echoSentenceOnPeriod);
+  if (el.predHeaderLabel) {
+    el.predHeaderLabel.textContent = `Suggestions phonétiques (clic ou ${KEYS.isMac ? '⌥' : 'Alt+'}1…6)`;
   }
-});
+
+  chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {
+    if (resp?.ok && resp.state) {
+      state = { ...state, ...resp.state };
+      renderControls();
+    }
+  });
+})();

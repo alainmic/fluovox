@@ -53,7 +53,8 @@
       "matches": ["<all_urls>"],
       "js": [
         "content/gdocs-bridge.js",
-        "content/floating-bar.js"
+        "content/floating-bar.js",
+        "content/writing-assist.js"
       ],
       "run_at": "document_idle",
       "all_frames": false

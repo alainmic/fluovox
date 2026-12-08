@@ -19,6 +19,7 @@ const audioCache = new Map(); // cacheKey -> Promise<{ objectUrl, wordTimings, e
 
 let activeSessionId = 0;
 let audioEl = null;
+let previewAudioEl = null;
 let webSpeechCtrl = null;
 let wordTimerId = null;
 let pauseTimeoutId = null;
@@ -439,6 +440,37 @@ async function handleTestVoice({ lang, speed, settings, sampleText }) {
   };
 }
 
+async function handleSpeakWord({ word, lang, speed, settings }) {
+  const cleanWord = String(word || '').trim();
+  if (!cleanWord) return { ok: false };
+
+  if (previewAudioEl) {
+    try {
+      previewAudioEl.pause();
+      previewAudioEl.src = '';
+    } catch {
+      // ignore
+    }
+    previewAudioEl = null;
+  }
+
+  const sentence = { index: 0, text: cleanWord, words: [] };
+  const synth = await synthesizeWithSelectedEngine({ sentence, lang, speed, settings });
+
+  if (synth.useWebSpeech) {
+    speakWithWebSpeech({ text: cleanWord, words: [], lang, speed });
+    return { ok: true, engineUsed: 'webspeech' };
+  }
+
+  const audio = new Audio(synth.objectUrl);
+  previewAudioEl = audio;
+  const baseSpeed = synth.synthesizedSpeed || 1.0;
+  audio.playbackRate = Math.max(0.5, Math.min(2.0, speed / baseSpeed));
+  audio.preservesPitch = true;
+  await audio.play();
+  return { ok: true, engineUsed: synth.engineUsed };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return false;
 
@@ -479,6 +511,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
       sendResponse({ ok: true });
       return false;
+    }
+
+    case 'OFFSCREEN_SPEAK_WORD': {
+      handleSpeakWord(msg)
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true;
     }
 
     case 'OFFSCREEN_TEST_VOICE': {

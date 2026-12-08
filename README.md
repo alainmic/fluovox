@@ -19,6 +19,16 @@ A modern, fluent alternative to **WordQ** built as a zero-install Chrome Extensi
   - Integrated **PDF.js Reader** with automatic hyphen/line-wrap repair, heading detection (clean pauses after titles without periods), click-any-sentence playback, and calm themes (Crème / Clair / Sombre).
   - Highlight sync fine-tuner (`-200 ms` to `+350 ms`) for speakers or Bluetooth headphones.
   - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` on Mac; `Ctrl+C` / `Alt + Space` / `Alt+Shift+L` on Windows & GoogleBook).
+- **Lexibar-Inspired Writing Assist (100% Offline):**
+  - Fast (< 5 ms) bilingual French & English **phonetic word predictor** (`farmasi` → `pharmacie`, `wazo` → `oiseau`, `bikoz` → `because`, `frend` → `friend`) backed by an 18,500+ word school frequency lexicon.
+  - **Visual homophone clues** (emoji + 3-word cue for `verre/vert/ver/vers`, `a/à`, `ces/ses/c'est`, `their/there/they're`, etc.).
+  - **Hear-before-picking (`🔊` & hover-to-hear)** + optional **sentence echo-back** when typing `.`, `!`, or `?`.
+  - Works inline on web forms/Google Classroom AND in the docked **Side Panel Writing Pad** alongside Google Docs.
+
+## Documentation for Schools & Therapists
+
+- **Français (Québec — Écoles, orthopédagogues, orthothérapeutes & orthophonistes) :** [docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md](docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md)
+- **English (Schools, SLPs & Learning Specialists):** [docs/SCHOOL_THERAPIST_GUIDE_EN.md](docs/SCHOOL_THERAPIST_GUIDE_EN.md)
 
 ---
 

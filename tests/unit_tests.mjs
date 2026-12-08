@@ -2,6 +2,7 @@
  * Fluovox — Automated Unit Tests (run with `node tests/unit_tests.mjs`)
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   cleanTextForSpeech,
   splitIntoSentences,
@@ -12,6 +13,7 @@ import {
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import { speedToSsmlRate, buildAzureSsml } from '../extension/offscreen/engines/azure-engine.js';
 import { AZURE_VOICES, DEFAULT_SETTINGS } from '../extension/shared/config.js';
+import { PhoneticPredictor } from '../extension/shared/phonetic-predictor.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -120,6 +122,57 @@ test('Default config uses Azure fr-CA Quebec voice and slower ESL English defaul
   assert.equal(DEFAULT_SETTINGS.speedFr, 1.0);
   assert.equal(DEFAULT_SETTINGS.speedEn, 0.85);
   assert.ok(AZURE_VOICES.fr.some((v) => v.id === 'fr-CA-SylvieNeural' && v.locale === 'fr-CA'));
+});
+
+const lexiconRaw = JSON.parse(
+  fs.readFileSync(new URL('../extension/shared/lexicon.json', import.meta.url), 'utf8')
+);
+const predictor = new PhoneticPredictor();
+await predictor.ensureLoaded(async () => lexiconRaw);
+
+test('French phonetic predictor resolves classic dysorthography spellings at #1', () => {
+  const cases = [
+    ['farmasi', 'pharmacie'],
+    ['wazo', 'oiseau'],
+    ['oizo', 'oiseau'],
+    ['bato', 'bateau'],
+    ['kestion', 'question'],
+    ['boku', 'beaucoup'],
+    ['elefan', 'éléphant'],
+    ['ojordui', "aujourd'hui"]
+  ];
+  for (const [typed, expected] of cases) {
+    const res = predictor.predict(typed, 'fr', 5);
+    assert.equal(res[0]?.word, expected, `Expected "${typed}" -> "${expected}", got "${res[0]?.word}"`);
+  }
+});
+
+test('French homophone prediction surfaces visual clues for ver/verre/vert/vers', () => {
+  const res = predictor.predict('ver', 'fr', 6);
+  const words = res.map((r) => r.word);
+  for (const h of ['ver', 'verre', 'vert', 'vers']) {
+    assert.ok(words.includes(h), `Expected "${h}" in homophone list: ${words.join(', ')}`);
+  }
+  const verre = res.find((r) => r.word === 'verre');
+  assert.ok(verre.icon && verre.clue, 'Expected visual icon and clue on "verre"');
+});
+
+test('English ESL phonetic predictor resolves tricky spellings and their/there/they\'re homophones', () => {
+  const cases = [
+    ['bikoz', 'because'],
+    ['frend', 'friend'],
+    ['woter', 'water'],
+    ['nolij', 'knowledge'],
+    ['byutiful', 'beautiful'],
+    ['tomoro', 'tomorrow']
+  ];
+  for (const [typed, expected] of cases) {
+    const res = predictor.predict(typed, 'en', 5);
+    assert.equal(res[0]?.word, expected, `Expected "${typed}" -> "${expected}", got "${res[0]?.word}"`);
+  }
+  const homophones = predictor.predict('their', 'en', 6).map((r) => r.word);
+  assert.ok(homophones.includes('their') && homophones.includes('there') && homophones.includes("they're"),
+    `Expected their/there/they're together, got: ${homophones.join(', ')}`);
 });
 
 console.log(`\nAll ${passed} unit tests passed!`);

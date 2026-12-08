@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <title>Fluovox — Panneau Karaoké</title>
+  <title>Fluovox — Lecture &amp; Écriture</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -17,7 +17,7 @@
     header {
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -31,13 +31,38 @@
       color: #1e3a8a;
     }
     .brand img { width: 22px; height: 22px; border-radius: 5px; }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      gap: 6px;
+    }
+    .mode-tab {
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid transparent;
+    }
+    .mode-tab.active {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #93c5fd;
+    }
+
     .controls {
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .row {
       display: flex;
@@ -51,8 +76,8 @@
       background: #f8fafc;
       color: #0f172a;
       border-radius: 999px;
-      padding: 7px 12px;
-      font-size: 13px;
+      padding: 6px 11px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
@@ -66,7 +91,7 @@
       background: linear-gradient(135deg, #2563eb, #4f46e5);
       color: #ffffff;
       border: none;
-      padding: 8px 16px;
+      padding: 8px 14px;
       flex: 1;
     }
     .btn-primary.playing {
@@ -86,8 +111,8 @@
       gap: 5px;
     }
     .preset-btn {
-      padding: 4px 9px;
-      font-size: 12px;
+      padding: 4px 8px;
+      font-size: 11.5px;
       background: #ffffff;
     }
     .preset-btn.active {
@@ -108,11 +133,15 @@
     main {
       flex: 1;
       overflow-y: auto;
-      padding: 14px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
+    .pane { display: none; flex-direction: column; gap: 12px; flex: 1; }
+    .pane.active { display: flex; }
+
+    /* Karaoke Reading View */
     .karaoke-box {
       background: #fffdf7;
       border: 1px solid #e2e8f0;
@@ -123,14 +152,13 @@
       letter-spacing: 0.01em;
     }
     .sent {
-      padding: 4px 6px;
+      padding: 3px 5px;
       border-radius: 8px;
       cursor: pointer;
       display: inline;
-      transition: background 0.15s;
     }
     .sent:hover { background: #f1f5f9; }
-    .sent.active { background: rgba(254, 240, 138, 0.55); }
+    .sent.active { background: rgba(254, 240, 138, 0.58); }
     .word {
       border-radius: 4px;
       padding: 1px 2px;
@@ -142,35 +170,132 @@
     }
     .empty {
       color: #64748b;
-      font-size: 14px;
+      font-size: 13.5px;
       line-height: 1.6;
     }
-    .paste-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 12px;
+
+    /* Lexibar-inspired Writing Pad */
+    .write-header {
       display: flex;
-      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
-    .paste-card label {
-      font-size: 12px;
+    .write-badge {
+      font-size: 11.5px;
       font-weight: 700;
-      color: #475569;
+      color: #1e40af;
+      background: #dbeafe;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .echo-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
     }
     textarea {
       width: 100%;
-      min-height: 86px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 10px;
+      min-height: 150px;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px 14px;
       font-family: inherit;
-      font-size: 14px;
-      line-height: 1.5;
+      font-size: 16px;
+      line-height: 1.65;
+      background: #ffffff;
+      color: #0f172a;
       resize: vertical;
     }
-    textarea:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
+    textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Phonetic Predictions Card */
+    .pred-panel {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+    .pred-title {
+      padding: 7px 12px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pred-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .pred-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .pred-item:last-child { border-bottom: none; }
+    .pred-item:hover, .pred-item.focused {
+      background: #eff6ff;
+    }
+    .pred-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pred-word {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .pred-clue {
+      font-size: 12px;
+      color: #475569;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pred-speak {
+      padding: 4px 8px;
+      font-size: 13px;
+      border-radius: 8px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: none;
+      flex-shrink: 0;
+    }
+    .pred-speak:hover { background: #bfdbfe; }
+    .pred-empty {
+      padding: 12px;
+      font-size: 12.5px;
+      color: #64748b;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -180,10 +305,15 @@
       <span>Fluovox</span>
     </div>
     <div class="row">
-      <button id="langBtn" title="Langue de lecture">Auto · FR-QC</button>
+      <button id="langBtn" title="Langue de lecture et prédiction">Auto · FR-QC</button>
       <button id="settingsBtn" title="Paramètres">⚙</button>
     </div>
   </header>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabRead">📖 Lecture</button>
+    <button class="mode-tab" id="tabWrite">✍️ Écriture (Phonétique)</button>
+  </div>
 
   <div class="controls">
     <div class="row">
@@ -205,29 +335,54 @@
       <button class="preset-btn" data-speed="0.9">0.90x</button>
       <button class="preset-btn" data-speed="1">1.00x</button>
       <button class="preset-btn" data-speed="1.2">1.20x</button>
-      <button id="openReaderBtn" style="margin-left:auto;font-size:12px;">📖 Lecteur PDF</button>
+      <button id="openReaderBtn" style="margin-left:auto;font-size:11.5px;">📄 Lecteur PDF</button>
     </div>
   </div>
 
   <div class="notice" id="notice"></div>
 
   <main>
-    <div class="karaoke-box" id="karaokeBox">
-      <div class="empty">
-        <strong>Astuce pour les PDF et Google Docs :</strong><br />
-        Sélectionne du texte n'importe où puis fais clic droit → <em>« Lire avec Fluovox »</em> (ou copie avec <strong id="copyShortcut">Ctrl+C</strong> et clique <strong>▶ Lire presse-papiers</strong>).<br /><br />
-        Le texte s'affichera ici avec le surlignage mot à mot synchronisé. Tu peux cliquer sur n'importe quelle phrase pour la réécouter!
+    <!-- PANE 1: READING / KARAOKE -->
+    <section class="pane active" id="paneRead">
+      <div class="karaoke-box" id="karaokeBox">
+        <div class="empty">
+          <strong>Astuce pour les PDF et Google Docs :</strong><br />
+          Sélectionne du texte n'importe où puis fais clic droit → <em>« Lire avec Fluovox »</em> (ou copie avec <strong id="copyShortcut">Ctrl+C</strong> et clique <strong>▶ Lire presse-papiers</strong>).<br /><br />
+          Le texte s'affichera ici avec le surlignage mot à mot synchronisé. Tu peux cliquer sur n'importe quelle phrase pour la réécouter!
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="paste-card">
-      <label for="writeInput">✍️ Relire mon texte (colle ou écris ici) :</label>
-      <textarea id="writeInput" placeholder="Colle ou tape un paragraphe en français ou en anglais pour l'écouter…"></textarea>
+    <!-- PANE 2: LEXIBAR-INSPIRED PHONETIC WRITING PAD -->
+    <section class="pane" id="paneWrite">
+      <div class="write-header">
+        <span class="write-badge" id="writeLangBadge">Prédicteur : FR-QC</span>
+        <label class="echo-toggle" title="Relit automatiquement ta phrase dès que tu tapes . ! ou ?">
+          <input type="checkbox" id="echoCheck" />
+          🔊 Écho de phrase (. ! ?)
+        </label>
+      </div>
+
+      <textarea id="writeInput" placeholder="Écris comme tu l'entends (ex: farmasi, wazo, bato, bikoz, frend)… Clique un mot suggéré ou 🔊 pour l'écouter avant de choisir!"></textarea>
+
+      <div class="pred-panel">
+        <div class="pred-title">
+          <span id="predHeaderLabel">Suggestions phonétiques (clic ou Alt+1…6)</span>
+          <span style="font-weight:500">🔊 = écouter</span>
+        </div>
+        <div class="pred-list" id="predList">
+          <div class="pred-empty">
+            Commence à taper un mot ci-dessus : Fluovox reconnaît l'orthographe phonétique en français et en anglais, et affiche des indices visuels pour les homophones (ex. <em>verre 🥛 / vert 🟩 / ver 🪱</em>).
+          </div>
+        </div>
+      </div>
+
       <div class="row">
-        <button class="btn-primary" id="readTextareaBtn">▶ Écouter ce texte</button>
+        <button class="btn-primary" id="readTextareaBtn">▶ Tout relire</button>
+        <button id="copyWriteBtn">📋 Copier</button>
         <button id="clearTextareaBtn">Effacer</button>
       </div>
-    </div>
+    </section>
   </main>
 
   <script type="module" src="./sidepanel.js"></script>

@@ -12,6 +12,7 @@
 import { loadSettings, saveSettings, t } from './shared/config.js';
 import { splitIntoSentences } from './shared/text-cleaner.js';
 import { detectLanguage } from './shared/lang-detect.js';
+import { sharedPredictor } from './shared/phonetic-predictor.js';
 
 const OFFSCREEN_PATH = 'offscreen/offscreen.html';
 let offscreenCreating = null;
@@ -287,7 +288,7 @@ async function reinjectOpenTabs() {
       if (tab.id == null) continue;
       chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        files: ['content/gdocs-bridge.js', 'content/floating-bar.js']
+        files: ['content/gdocs-bridge.js', 'content/floating-bar.js', 'content/writing-assist.js']
       }).catch(() => {});
     }
   } catch {
@@ -509,6 +510,34 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           chrome.runtime.openOptionsPage();
           sendResponse({ ok: true });
           break;
+
+        case 'LISEUR_PREDICT_WORD': {
+          await sharedPredictor.ensureLoaded();
+          const settings = await loadSettings();
+          let lang = msg.lang;
+          if (!lang || lang === 'auto') {
+            const contextText = (msg.context || msg.query || '').trim();
+            lang = contextText.length >= 6 ? detectLanguage(contextText, 'fr').lang : 'fr';
+          }
+          const predictions = sharedPredictor.predict(msg.query, lang, msg.limit || 6);
+          sendResponse({ ok: true, lang, predictions });
+          break;
+        }
+
+        case 'LISEUR_SPEAK_WORD': {
+          const settings = await loadSettings();
+          const lang = msg.lang === 'en' ? 'en' : 'fr';
+          const speed = lang === 'en' ? settings.speedEn : settings.speedFr;
+          const res = await sendToOffscreen({
+            type: 'OFFSCREEN_SPEAK_WORD',
+            word: msg.word,
+            lang,
+            speed,
+            settings
+          });
+          sendResponse(res);
+          break;
+        }
 
         case 'LISEUR_TEST_VOICE': {
           const settings = msg.settings || (await loadSettings());

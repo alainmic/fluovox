@@ -1,0 +1,77 @@
+# Fluovox — Guide pour les écoles, orthopédagogues, orthothérapeutes et orthophonistes
+
+## 1. Présentation générale
+
+**Fluovox** est une extension Google Chrome d'aide technologique **bilingue (français québécois / anglais)** conçue pour soutenir les élèves présentant un trouble du langage oral, un trouble de la lecture (dyslexie), de l'écriture (dysorthographie) ou des difficultés de compréhension.
+
+Pensée comme une alternative moderne, fluide et sans distraction aux logiciels traditionnels (tels que WordQ ou Lexibar), Fluovox fonctionne **sans aucune installation logicielle externe** sur **Mac, Windows, Chromebook et GoogleBook**, directement dans les outils scolaires quotidiens (**Google Docs, fichiers PDF, Google Classroom et portails web**).
+
+### Encadrement pédagogique — Ce que Fluovox fait et ne fait PAS
+
+| Ce que Fluovox FAIT (mesure d'aide compensatoire) | Ce que Fluovox NE FAIT PAS |
+| :--- | :--- |
+| Lit à haute voix le texte sélectionné avec une voix fluide québécoise (`fr-CA`) ou anglaise (`en-CA` / `en-US`) | Ne génère jamais de textes, de résumés ou de réponses aux questions |
+| Surligne la phrase et le mot prononcé en temps réel (double entrée auditive + visuelle) | Ne reformule pas les idées de l'élève à sa place |
+| Permet d'ajuster instantanément la vitesse de lecture et de réécouter une phrase précise | Ne contient aucune IA générative conversationnelle (aucun chatbot) |
+| Offre un **prédicteur de mots phonétique 100 % hors-ligne** avec écoute au survol (`🔊`) et indices visuels pour les homophones | Ne transmet ni ne conserve les travaux de l'élève dans un compte infonuagique |
+
+> **Pertinence pour le plan d'intervention (PI) et les évaluations :** Fluovox agit strictement comme outil d'aide technologique à la lecture et à l'orthographe phonétique, dans la même catégorie fonctionnelle que les synthèses vocales et prédicteurs de mots reconnus en milieu scolaire québécois. Un **mode 100 % hors-ligne** est intégré pour les contextes d'évaluation sans accès réseau.
+
+---
+
+## 2. Apports cliniques et pédagogiques
+
+### A. Soutien à la compréhension en lecture
+- **Voix neuronales fluides (accent québécois authentique) :** Contrairement aux voix robotiques qui augmentent la charge cognitive, les voix `fr-CA` (*Sylvie*, *Thierry*, *Antoine*, *Jean*) respectent l'intonation naturelle, la ponctuation et les pauses entre titres et paragraphes. L'élève consacre son énergie au *sens* plutôt qu'au décodage.
+- **Double surlignage synchronisé (phrase + mot à la milliseconde) :** Renforce la correspondance graphème-phonème et soutient le maintien attentionnel.
+- **Contrôle rapide de la vitesse + mémoire par langue :** Curseur fluide (`0,60x` à `1,80x`) et préréglages en un clic (`0,75x`, `0,90x`, `1,00x`, `1,20x`). Fluovox mémorise séparément la vitesse préférée en **français** (ex. `1,00x`) et en **anglais langue seconde** (ex. `0,85x`).
+- **Navigation phrase par phrase (`⏮` / `⏭`) :** Permet de réécouter instantanément une phrase sans perdre son repère ni devoir resélectionner le texte.
+- **Lecteur PDF apaisant intégré :** Répare automatiquement les césures et retours à la ligne brisés des PDF scolaires, offre des thèmes visuels doux (*Crème / Clair / Sombre*), un agrandissement du texte (`A+`) et un mode d'espacement confortable.
+
+### B. Soutien à l'écriture et à l'orthographe (inspiration Lexibar)
+- **Prédicteur phonétique 100 % hors-ligne (FR + EN) :** Permet à l'élève d'écrire « comme il l'entend » et de retrouver l'orthographe exacte en moins de 5 millisecondes :
+  - *Français :* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
+  - *Anglais langue seconde :* `bikoz` → **because**, `frend` → **friend**, `nolij` → **knowledge**, `thot` → **thought**.
+- **Indices visuels pour les homophones :** Affiche un pictogramme et un indice de 3 mots pour aider à discriminer les homophones fréquents (ex. *verre* 🥛 un verre d'eau / *vert* 🟩 la couleur verte / *ver* 🪱 un ver de terre / *vers* ➡️ aller vers l'école; en anglais *their* 👥 leur / *there* 📍 là-bas / *they're* 💬 ils sont).
+- **Écoute avant sélection (`🔊` et survol) :** L'élève entend le mot suggéré avant de l'insérer, ce qui sécurise le choix lexical.
+- **Écho de phrase à la ponctuation (`. ! ?`) :** Option permettant de relire automatiquement chaque phrase dès qu'elle est terminée afin de repérer à l'oreille les mots oubliés ou les erreurs de structure.
+- **Compatibilité Google Docs :** Le panneau latéral **✍️ Écriture** se place directement à côté de Google Docs pour rédiger ou chercher un mot phonétiquement, puis copier le texte en un clic.
+
+---
+
+## 3. Profils de réglages recommandés (pour l'intervenant)
+
+| Profil de l'élève | Moteur vocal recommandé | Réglages clés dans *Paramètres* |
+| :--- | :--- | :--- |
+| **Compréhension de lecture (général)** | Azure Neural TTS (`Sylvie` QC + `Clara` EN) | Vitesse FR `0,95x–1,00x`, surlignage mot à mot activé, thème PDF *Crème* |
+| **Dysorthographie / soutien à l'écriture** | Azure Neural TTS | Activer **Prédicteur phonétique**, **Écoute au survol (`🔊`)** et **Écho de phrase (`. ! ?`)** |
+| **Anglais langue seconde (ESL)** | Azure Neural TTS (`Auto`) | Interface en **Français**, vitesse EN `0,80x–0,85x`, vitesse FR `1,00x` |
+| **Examen / Évaluation (sans Internet)** | **IA Locale (Chrome)** *(Piper)* ou **Voix système** *(Amélie Premium sur Mac)* | Pré-télécharger les voix locales une fois; désactiver le prédicteur si non autorisé à l'examen |
+
+---
+
+## 4. Confidentialité, sécurité et informatique scolaire (Loi 25)
+
+- **Aucun compte élève, aucune publicité, aucune télémétrie :** Fluovox ne collecte aucune donnée personnelle et n'enregistre aucun historique de lecture ou d'écriture sur un serveur tiers.
+- **Prédicteur phonétique 100 % local :** Le dictionnaire (~18 500 mots scolaires FR/EN) et l'algorithme phonétique s'exécutent entièrement dans le navigateur, sans aucun appel réseau.
+- **Flux réseau selon le moteur vocal choisi :**
+  - **Mode Hors-ligne (IA Locale Chrome / Voix système) :** **0 octet envoyé sur Internet** une fois la voix téléchargée.
+  - **Mode Azure Neural TTS (défaut) :** Seule la phrase en cours de lecture est transmise de façon chiffrée (TLS) au point de terminaison **Microsoft Azure Canada Central (Toronto)** pour générer l'audio immédiatement. Les données restent hébergées au Canada.
+- **Déploiement multiplateforme sans droits administrateur :** Fonctionne dans Google Chrome sur **macOS, Windows, Chromebook et GoogleBook**.
+
+---
+
+## 5. Aide-mémoire imprimable pour l'élève
+
+### 📖 Pour écouter un texte
+1. **Pages web :** Surligne le texte puis clique **▶ Lire** (ou appuie sur **`⌥ Option + Espace`** sur Mac / **`Alt + Espace`** sur Windows & GoogleBook).
+2. **Google Docs :** Sélectionne ton texte puis clique **▶ Lire** dans la barre flottante en bas à droite.
+3. **PDF :** Clique sur l'icône **Fluovox** → **📄 Ouvrir ce PDF dans Fluovox**, puis clique sur n'importe quelle phrase pour l'écouter.
+4. **Trop vite ou trop lent?** Glisse la tortue 🐢 / le lièvre 🐇 ou clique sur le chiffre de vitesse (`0,75x`, `0,90x`, `1,00x`, `1,20x`).
+5. **Tu veux réécouter une phrase?** Clique sur **⏮**.
+
+### ✍️ Pour t'aider à écrire
+1. Ouvre **Fluovox → Panneau Lecture & Écriture → ✍️ Écriture** (ou tape directement dans un formulaire Google Classroom).
+2. Écris le mot **comme tu l'entends** (ex. `farmasi`, `wazo`, `bikoz`).
+3. Passe la souris sur un mot ou clique **🔊** pour l'entendre, regarde le petit dessin pour choisir le bon mot, puis clique dessus (ou fais **`Alt + 1` à `6`**) pour l'insérer.
+4. Clique **▶ Tout relire** pour vérifier si tes phrases sonnent bien!

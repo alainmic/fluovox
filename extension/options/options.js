@@ -44,7 +44,10 @@ const el = {
   showFloatingBar: document.getElementById('showFloatingBar'),
   showSelectionBubble: document.getElementById('showSelectionBubble'),
   inlineHighlight: document.getElementById('inlineHighlight'),
-  showKaraokeStrip: document.getElementById('showKaraokeStrip')
+  showKaraokeStrip: document.getElementById('showKaraokeStrip'),
+  enableWritingAssist: document.getElementById('enableWritingAssist'),
+  speakCandidateOnHover: document.getElementById('speakCandidateOnHover'),
+  echoSentenceOnPeriod: document.getElementById('echoSentenceOnPeriod')
 };
 
 function populateSelect(selectEl, items) {
@@ -94,7 +97,10 @@ function readFormSettings() {
     showFloatingBar: el.showFloatingBar.checked,
     showSelectionBubble: el.showSelectionBubble.checked,
     inlineHighlight: el.inlineHighlight.checked,
-    showKaraokeStrip: el.showKaraokeStrip.checked
+    showKaraokeStrip: el.showKaraokeStrip.checked,
+    enableWritingAssist: el.enableWritingAssist.checked,
+    speakCandidateOnHover: el.speakCandidateOnHover.checked,
+    echoSentenceOnPeriod: el.echoSentenceOnPeriod.checked
   };
 }
 
@@ -208,6 +214,9 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.showSelectionBubble,
   el.inlineHighlight,
   el.showKaraokeStrip,
+  el.enableWritingAssist,
+  el.speakCandidateOnHover,
+  el.echoSentenceOnPeriod,
   el.uiLanguage
 ].forEach((ctrl) => ctrl.addEventListener('change', () => persistForm(false)));
 
@@ -247,4 +256,7 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.showSelectionBubble.checked = s.showSelectionBubble !== false;
   el.inlineHighlight.checked = s.inlineHighlight !== false;
   el.showKaraokeStrip.checked = s.showKaraokeStrip !== false;
+  el.enableWritingAssist.checked = s.enableWritingAssist !== false;
+  el.speakCandidateOnHover.checked = s.speakCandidateOnHover !== false;
+  el.echoSentenceOnPeriod.checked = Boolean(s.echoSentenceOnPeriod);
 })();

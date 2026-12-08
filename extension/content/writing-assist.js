@@ -1,0 +1,374 @@
+/**
+ * Fluovox — Inline Phonetic Word Predictor for Web Inputs (Lexibar-inspired)
+ *
+ * Floats a calm Shadow DOM phonetic prediction popup beside <textarea> and text <input>
+ * fields on web pages (Google Classroom, Gmail, Moodle, online quizzes, forms).
+ * Includes emoji homophone clues, click/hover-to-hear (🔊), Alt+1..5 selection,
+ * and optional sentence echo-back when finishing a sentence with '.', '!', or '?'.
+ */
+
+(function () {
+  if (location.protocol === 'chrome-extension:' || location.protocol === 'chrome:') return;
+  // On Google Docs canvas, users use the Fluovox Side Panel Writing Pad cleanly
+  if (location.hostname === 'docs.google.com' && /^\/document\//.test(location.pathname)) return;
+
+  if (typeof window.__fluovoxWritingCleanup === 'function') {
+    try {
+      window.__fluovoxWritingCleanup();
+    } catch {
+      // ignore
+    }
+  }
+
+  let settings = {
+    enableWritingAssist: true,
+    echoSentenceOnPeriod: false,
+    speakCandidateOnHover: true,
+    languageMode: 'auto'
+  };
+
+  let activeTarget = null;
+  let currentPredictions = [];
+  let currentLang = 'fr';
+  let wordBounds = null;
+  let hoverTimer = null;
+  let querySeq = 0;
+
+  // Build isolated Shadow DOM popup
+  const host = document.createElement('div');
+  host.id = 'fluovox-writing-root';
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
+  const shadow = host.attachShadow({ mode: 'open' });
+
+  shadow.innerHTML = `
+    <style>
+      :host {
+        all: initial;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      .card {
+        position: fixed;
+        pointer-events: auto;
+        min-width: 260px;
+        max-width: min(360px, calc(100vw - 24px));
+        background: rgba(255, 255, 255, 0.98);
+        color: #0f172a;
+        border: 1px solid rgba(37, 99, 235, 0.28);
+        border-radius: 14px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.2);
+        backdrop-filter: blur(12px);
+        overflow: hidden;
+        user-select: none;
+      }
+      .card.hidden { display: none; }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        background: #eff6ff;
+        border-bottom: 1px solid #dbeafe;
+        font-size: 11px;
+        font-weight: 700;
+        color: #1e40af;
+      }
+      .close-btn {
+        border: none;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        font-size: 13px;
+        padding: 0 4px;
+      }
+      .list { display: flex; flex-direction: column; }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-bottom: 1px solid #f1f5f9;
+        cursor: pointer;
+      }
+      .item:last-child { border-bottom: none; }
+      .item:hover { background: #eff6ff; }
+      .num {
+        width: 19px;
+        height: 19px;
+        border-radius: 5px;
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .w {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+      .clue {
+        font-size: 11.5px;
+        color: #475569;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .spk {
+        border: none;
+        background: #dbeafe;
+        color: #1d4ed8;
+        border-radius: 7px;
+        padding: 3px 7px;
+        font-size: 12px;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .spk:hover { background: #bfdbfe; }
+    </style>
+    <div class="card hidden" id="card">
+      <div class="head">
+        <span id="headLabel">Fluovox · Prédiction FR-QC</span>
+        <button class="close-btn" id="closeBtn" title="Fermer (Échap)">✕</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  `;
+
+  document.documentElement.appendChild(host);
+
+  const cardEl = shadow.getElementById('card');
+  const headLabel = shadow.getElementById('headLabel');
+  const listEl = shadow.getElementById('list');
+  const closeBtn = shadow.getElementById('closeBtn');
+
+  // Keep focus in the user's text input when clicking prediction rows
+  shadow.addEventListener('mousedown', (e) => e.preventDefault());
+  closeBtn.addEventListener('click', hidePopup);
+
+  function isSupportedInput(node) {
+    if (!node || node.disabled || node.readOnly) return false;
+    if (node.tagName === 'TEXTAREA') return true;
+    if (node.tagName === 'INPUT') {
+      const type = (node.type || 'text').toLowerCase();
+      return type === 'text' || type === 'search';
+    }
+    return false;
+  }
+
+  function hidePopup() {
+    cardEl.classList.add('hidden');
+    currentPredictions = [];
+    if (hoverTimer) {
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+    }
+  }
+
+  function positionPopup(target) {
+    const rect = target.getBoundingClientRect();
+    const cardHeight = 250;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow >= cardHeight
+      ? Math.min(window.innerHeight - 60, rect.bottom + 6)
+      : Math.max(10, rect.top - Math.min(cardHeight, rect.top - 10));
+    const left = Math.max(10, Math.min(window.innerWidth - 360, rect.left));
+    cardEl.style.top = `${top}px`;
+    cardEl.style.left = `${left}px`;
+  }
+
+  function getWordAtCaret(input) {
+    const pos = input.selectionStart ?? 0;
+    const val = input.value || '';
+    let start = pos;
+    while (start > 0 && /[A-Za-zÀ-ÖØ-öø-ÿ'’\-]/.test(val[start - 1])) start--;
+    let end = pos;
+    while (end < val.length && /[A-Za-zÀ-ÖØ-öø-ÿ'’\-]/.test(val[end])) end++;
+    return { word: val.slice(start, pos), start, end };
+  }
+
+  function speakCandidate(word) {
+    if (!chrome?.runtime?.id || !word) return;
+    chrome.runtime.sendMessage({
+      type: 'LISEUR_SPEAK_WORD',
+      word,
+      lang: currentLang
+    }).catch(() => {});
+  }
+
+  function insertWord(displayWord) {
+    if (!activeTarget || !wordBounds) return;
+    const val = activeTarget.value || '';
+    const before = val.slice(0, wordBounds.start);
+    const after = val.slice(wordBounds.end);
+    const needsSpace = !after || !/^[\s.,!?;:]/.test(after);
+    const inserted = displayWord + (needsSpace ? ' ' : '');
+
+    // Update value cleanly and notify frameworks (React, Google Classroom, etc.)
+    activeTarget.value = before + inserted + after;
+    const nextPos = before.length + inserted.length;
+    activeTarget.focus();
+    activeTarget.setSelectionRange(nextPos, nextPos);
+    activeTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    hidePopup();
+  }
+
+  function renderPopup(predictions) {
+    currentPredictions = predictions;
+    if (!predictions.length || !activeTarget) {
+      hidePopup();
+      return;
+    }
+
+    headLabel.textContent = `Fluovox · ${currentLang === 'en' ? 'EN (ESL)' : 'FR-QC'}`;
+    listEl.innerHTML = '';
+
+    predictions.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'item';
+
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = String(idx + 1);
+
+      const w = document.createElement('span');
+      w.className = 'w';
+      w.textContent = item.displayWord;
+
+      const clue = document.createElement('span');
+      clue.className = 'clue';
+      clue.textContent = item.icon || item.clue ? `${item.icon ? item.icon + ' ' : ''}${item.clue}` : '';
+
+      const spk = document.createElement('button');
+      spk.className = 'spk';
+      spk.textContent = '🔊';
+      spk.title = 'Écouter ce mot';
+      spk.addEventListener('click', (e) => {
+        e.stopPropagation();
+        speakCandidate(item.word);
+      });
+
+      row.addEventListener('click', () => insertWord(item.displayWord));
+      row.addEventListener('mouseenter', () => {
+        if (!settings.speakCandidateOnHover) return;
+        if (hoverTimer) clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => speakCandidate(item.word), 340);
+      });
+      row.addEventListener('mouseleave', () => {
+        if (hoverTimer) {
+          clearTimeout(hoverTimer);
+          hoverTimer = null;
+        }
+      });
+
+      row.append(num, w, clue, spk);
+      listEl.appendChild(row);
+    });
+
+    positionPopup(activeTarget);
+    cardEl.classList.remove('hidden');
+  }
+
+  function requestPredictions(target) {
+    if (!settings.enableWritingAssist || !chrome?.runtime?.id) {
+      hidePopup();
+      return;
+    }
+
+    const { word, start, end } = getWordAtCaret(target);
+    wordBounds = { start, end };
+    if (word.length < 2) {
+      hidePopup();
+      return;
+    }
+
+    const seq = ++querySeq;
+    chrome.runtime.sendMessage(
+      {
+        type: 'LISEUR_PREDICT_WORD',
+        query: word,
+        context: (target.value || '').slice(Math.max(0, start - 140), end),
+        lang: settings.languageMode || 'auto',
+        limit: 5
+      },
+      (resp) => {
+        if (chrome.runtime.lastError || seq !== querySeq || !resp?.ok) return;
+        currentLang = resp.lang || 'fr';
+        renderPopup(resp.predictions || []);
+      }
+    );
+  }
+
+  function maybeEchoSentence(target) {
+    if (!settings.echoSentenceOnPeriod || !chrome?.runtime?.id) return;
+    const pos = target.selectionStart ?? 0;
+    const before = (target.value || '').slice(0, pos);
+    if (!/[.!?]\s$/.test(before)) return;
+    const match = before.trim().match(/([^.!?\n]+[.!?])$/);
+    if (match && match[1].trim().length >= 3) {
+      chrome.runtime.sendMessage({
+        type: 'LISEUR_READ_TEXT',
+        text: match[1].trim(),
+        sourceType: 'web',
+        overrideLang: settings.languageMode === 'auto' ? null : settings.languageMode
+      }).catch(() => {});
+    }
+  }
+
+  const abort = new AbortController();
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!isSupportedInput(t)) return;
+    activeTarget = t;
+    requestPredictions(t);
+    maybeEchoSentence(t);
+  }, { capture: true, signal: abort.signal });
+
+  document.addEventListener('keydown', (e) => {
+    if (cardEl.classList.contains('hidden')) return;
+    if (e.key === 'Escape') {
+      hidePopup();
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
+      const idx = Number(e.key) - 1;
+      if (currentPredictions[idx]) {
+        e.preventDefault();
+        insertWord(currentPredictions[idx].displayWord);
+      }
+    }
+  }, { capture: true, signal: abort.signal });
+
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (document.activeElement !== activeTarget) {
+        hidePopup();
+      }
+    }, 120);
+  }, { capture: true, signal: abort.signal });
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
+      settings = { ...settings, ...msg.settings };
+      if (!settings.enableWritingAssist) hidePopup();
+    }
+  });
+
+  window.__fluovoxWritingCleanup = () => {
+    abort.abort();
+    hidePopup();
+    host.remove();
+  };
+
+  if (chrome?.runtime?.id) {
+    chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {
+      if (chrome.runtime.lastError || !resp?.ok) return;
+      if (resp.settings) settings = { ...settings, ...resp.settings };
+    });
+  }
+})();
