@@ -2,9 +2,11 @@
 
 ## 1. Overview
 
-**Fluovox** is a bilingual (**Quebec French / English**) assistive technology Chrome extension designed to support students with speech disabilities, reading difficulties (dyslexia), writing/spelling challenges (dysorthography), and reading comprehension barriers.
+**Fluovox** is a **100% free, open-source (GNU GPL v3.0)**, bilingual (**Quebec French / English**) assistive technology Chrome extension designed to support students with speech disabilities, reading difficulties (dyslexia), writing/spelling challenges (dysorthography), and reading comprehension barriers.
 
 Built as a modern, calm, zero-install assistive solution, Fluovox takes full advantage of **modern AI speech advancements** (natural neural prosody, authentic Quebec French and English fluency, and millisecond-accurate word highlighting) **while strictly protecting student privacy** (zero student accounts, zero tracking or telemetry, no document storage, and a built-in **100% offline mode**).
+
+**Zero licensing fees, zero per-seat subscriptions, and zero vendor lock-in:** the extension, built-in PDF reader, offline phonetic word predictor, in-browser Local AI voices (Piper), and OS system voices are **completely free** for families, therapists, and entire school districts. The full source code is publicly auditable at [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
 
 It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and GoogleBook**—with no desktop companion apps required—supporting **web pages, Google Docs, Google Classroom, and PDFs**.
 
@@ -62,8 +64,9 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ---
 
-## 4. Privacy, Security & School IT Compliance
+## 4. Privacy, Security, Open-Source Transparency & School IT Compliance
 
+- **100% Free & Open Source (GNU GPL v3.0):** Fluovox's entire source code is publicly available on [GitHub](https://github.com/alainmic/fluovox). School IT teams and privacy officers can audit every line of code directly—with no black-box binaries and zero annual per-student licensing fees.
 - **Zero Student Accounts, Ads, or Telemetry:** Fluovox collects no personal information, tracks no browsing activity, and stores no student documents on remote servers.
 - **100% Local Phonetic Dictionary:** The ~18,500-word FR/EN school lexicon and phonetic matcher run exclusively inside the browser with zero network requests.
 - **Network Behavior by Engine:**

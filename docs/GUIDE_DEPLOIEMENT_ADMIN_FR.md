@@ -2,7 +2,9 @@
 
 > **English version:** For the English IT deployment guide, see [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).
 
-Ce guide explique aux administrateurs TI scolaires, centres de services scolaires (CSS) et responsables numériques comment déployer et gérer **Fluovox** à grande échelle sur **Chromebook, GoogleBook, Mac et Windows** — avec déploiement silencieux des clés Azure scolaires et **mode examen 100 % hors-ligne** grâce aux stratégies natives Chrome Enterprise (`chrome.storage.managed`).
+Ce guide explique aux administrateurs TI scolaires, centres de services scolaires (CSS) et responsables numériques comment déployer et gérer **Fluovox** — une solution **100 % gratuite et libre (open source, GNU GPL v3.0)** sans aucun frais de licence par élève ni abonnement fournisseur — à grande échelle sur **Chromebook, GoogleBook, Mac et Windows**, avec déploiement silencieux des clés Azure scolaires et **mode examen 100 % hors-ligne** grâce aux stratégies natives Chrome Enterprise (`chrome.storage.managed`).
+
+> **Code source ouvert et vérifiable :** L'ensemble du code de Fluovox est public sur [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox) (licence **GNU GPL v3.0**). Les équipes TI peuvent auditer l'extension librement et la déployer à coût nul (0 $) avec les moteurs hors-ligne intégrés (**IA Locale Piper** et **Voix système**), ou y raccorder leur propre compte Azure Speech.
 
 ---
 

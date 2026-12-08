@@ -1,6 +1,6 @@
 # Fluovox — Bilingual AI Reading Assistant (FR-QC / EN)
 
-A modern, privacy-first bilingual AI reading and writing assistant built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**. Fluovox takes full advantage of modern neural AI speech while protecting student privacy (no accounts, no telemetry, and a built-in 100% offline mode).
+A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading and writing assistant built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**. Fluovox takes full advantage of modern neural AI speech while protecting student privacy (no licensing fees, no accounts, no telemetry, and a built-in 100% offline mode).
 
 ## Key Features
 

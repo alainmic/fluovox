@@ -2,9 +2,11 @@
 
 ## 1. Présentation générale
 
-**Fluovox** est une extension Google Chrome d'aide technologique **bilingue (français québécois / anglais)** conçue pour soutenir les élèves présentant un trouble du langage oral, un trouble de la lecture (dyslexie), de l'écriture (dysorthographie) ou des difficultés de compréhension.
+**Fluovox** est une extension Google Chrome d'aide technologique **100 % gratuite, libre (open source, licence GNU GPL v3.0)** et **bilingue (français québécois / anglais)** conçue pour soutenir les élèves présentant un trouble du langage oral, un trouble de la lecture (dyslexie), de l'écriture (dysorthographie) ou des difficultés de compréhension.
 
 Pensée comme une solution d'aide technologique moderne, fluide et sans distraction, Fluovox tire pleinement parti des **avancées récentes de l'intelligence artificielle vocale** (voix neuronales fluides, prosodie naturelle et synchronisation mot à mot à la milliseconde) **tout en protégeant strictement la vie privée de l'élève** (aucun compte requis, aucune collecte de données, aucune conservation de textes, et un mode **100 % hors-ligne** intégré).
+
+**Aucun frais de licence, aucun abonnement par élève et aucun verrouillage fournisseur :** l'extension, le lecteur PDF intégré, le prédicteur phonétique hors-ligne, l'IA vocale locale (Piper) et les voix système sont **entièrement gratuits** pour les familles, les intervenants et les écoles. Le code source complet est public et vérifiable sur [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
 
 Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windows, Chromebook et GoogleBook**, directement dans les outils scolaires quotidiens (**Google Docs, fichiers PDF, Google Classroom et portails web**).
 
@@ -62,8 +64,9 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ---
 
-## 4. Confidentialité, sécurité et informatique scolaire (Loi 25)
+## 4. Confidentialité, sécurité, transparence open source et Loi 25
 
+- **100 % gratuit et open source (GNU GPL v3.0) :** L'intégralité du code source est publiée ouvertement sur [GitHub](https://github.com/alainmic/fluovox). Les équipes TI scolaires et les responsables de la protection des renseignements personnels peuvent auditer exactement son fonctionnement — sans boîte noire ni coût de licence annuel par poste.
 - **Aucun compte élève, aucune publicité, aucune télémétrie :** Fluovox ne collecte aucune donnée personnelle et n'enregistre aucun historique de lecture ou d'écriture sur un serveur tiers.
 - **Prédicteur phonétique 100 % local :** Le dictionnaire (~18 500 mots scolaires FR/EN) et l'algorithme phonétique s'exécutent entièrement dans le navigateur, sans aucun appel réseau.
 - **Flux réseau selon le moteur vocal choisi :**

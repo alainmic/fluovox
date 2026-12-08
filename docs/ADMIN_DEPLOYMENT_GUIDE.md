@@ -2,7 +2,9 @@
 
 > **Version française :** Pour le guide complet en français, consultez [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).
 
-This guide explains how IT administrators can deploy and manage Fluovox across **Chromebooks, GoogleBooks, Macs, and Windows PCs** with hidden school Azure keys and a **100% offline exam mode** via Chrome Enterprise policies (`chrome.storage.managed`).
+This guide explains how IT administrators can deploy and manage **Fluovox**—a **100% free, open-source (GNU GPL v3.0)** assistive technology extension with zero per-seat licensing fees or vendor lock-in—across **Chromebooks, GoogleBooks, Macs, and Windows PCs**, with hidden school Azure keys and a **100% offline exam mode** via Chrome Enterprise policies (`chrome.storage.managed`).
+
+> **Auditable Open Source:** Fluovox's complete source code is public at [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox) under **GNU GPL v3.0**. Districts can inspect every line of code and deploy at **\$0 total cost** using the built-in offline engines (**Local AI Piper** & **System Voices**), or optionally connect their own Azure Speech subscription.
 
 ---
 
