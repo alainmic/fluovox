@@ -312,6 +312,7 @@ test('Azure SSML escapes XML and formats speed rates cleanly', () => {
     speed: 0.9
   });
   assert.ok(ssml.includes('fr-CA-SylvieNeural'));
+  assert.ok(ssml.includes('<lang xml:lang="fr-CA">'));
   assert.ok(ssml.includes('rate="-10%"'));
   assert.ok(ssml.includes('1 &lt; 2 &amp; &quot;Bonjour&quot;'));
 });

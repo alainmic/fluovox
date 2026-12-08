@@ -32,7 +32,9 @@ export function buildAzureSsml({ text, voice, locale, speed }) {
   return [
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${xmlLang}">`,
     `  <voice name="${escapeXml(voice)}">`,
-    `    <prosody rate="${rate}">${escapeXml(text)}</prosody>`,
+    `    <lang xml:lang="${xmlLang}">`,
+    `      <prosody rate="${rate}">${escapeXml(text)}</prosody>`,
+    `    </lang>`,
     `  </voice>`,
     `</speak>`
   ].join('\n');
