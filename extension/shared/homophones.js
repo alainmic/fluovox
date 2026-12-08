@@ -1,7 +1,7 @@
 /**
  * Fluovox — Curated Bilingual Homophone & Visual Clue Catalog (FR & ESL EN)
  *
- * Inspired by Lexibar's visual cues: pairs commonly confused French and English
+ * Visual homophone cues: pairs commonly confused French and English
  * sound-alike words with a clear emoji icon and a short, student-friendly clue.
  */
 
@@ -68,7 +68,7 @@ export const WORD_CUES = {
     près: { icon: '📍', clue: 'proche, près d’ici' },
     prêt: { icon: '✅', clue: 'je suis prêt!' },
 
-    // High-frequency lexical homophones (Lexibar favorites!)
+    // High-frequency lexical homophones
     verre: { icon: '🥛', clue: 'un verre d’eau' },
     vert: { icon: '🟩', clue: 'la couleur verte' },
     ver: { icon: '🪱', clue: 'un ver de terre' },

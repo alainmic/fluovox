@@ -4,7 +4,9 @@
 
 **Fluovox** is a bilingual (**Quebec French / English**) assistive technology Chrome extension designed to support students with speech disabilities, reading difficulties (dyslexia), writing/spelling challenges (dysorthography), and reading comprehension barriers.
 
-Built as a modern, calm, zero-install alternative to legacy assistive software (such as WordQ or Lexibar), Fluovox runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and GoogleBook**—with no desktop companion apps required—supporting **web pages, Google Docs, Google Classroom, and PDFs**.
+Built as a modern, calm, zero-install assistive solution, Fluovox takes full advantage of **modern AI speech advancements** (natural neural prosody, authentic Quebec French and English fluency, and millisecond-accurate word highlighting) **while strictly protecting student privacy** (zero student accounts, zero tracking or telemetry, no document storage, and a built-in **100% offline mode**).
+
+It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and GoogleBook**—with no desktop companion apps required—supporting **web pages, Google Docs, Google Classroom, and PDFs**.
 
 ### Pedagogical Guardrails — What Fluovox Does and Does NOT Do
 
@@ -28,7 +30,7 @@ Built as a modern, calm, zero-install alternative to legacy assistive software (
 - **Zero-Friction Sentence Replay (`⏮` / `⏭`):** Lets students re-hear a tricky sentence immediately without re-selecting text.
 - **Distraction-Free PDF Reader:** Built-in PDF.js reader repairs broken PDF hyphens and awkward line wraps, offers gentle visual themes (*Cream / Light / Dark*), scalable typography (`A+`), extra spacing, and click-any-sentence reading.
 
-### B. Writing & Phonetic Spelling Support (Lexibar-Inspired)
+### B. Writing & Phonetic Spelling Support
 - **100% Offline Phonetic Predictor (FR + EN):** Matches phonetic spellings to true orthography in under 5 milliseconds:
   - *French:* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
   - *English (ESL-tuned):* `bikoz` → **because**, `frend` → **friend**, `nolij` → **knowledge**, `woter` → **water**, `thot` → **thought**.

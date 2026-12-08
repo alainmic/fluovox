@@ -4,7 +4,9 @@
 
 **Fluovox** est une extension Google Chrome d'aide technologique **bilingue (français québécois / anglais)** conçue pour soutenir les élèves présentant un trouble du langage oral, un trouble de la lecture (dyslexie), de l'écriture (dysorthographie) ou des difficultés de compréhension.
 
-Pensée comme une alternative moderne, fluide et sans distraction aux logiciels traditionnels (tels que WordQ ou Lexibar), Fluovox fonctionne **sans aucune installation logicielle externe** sur **Mac, Windows, Chromebook et GoogleBook**, directement dans les outils scolaires quotidiens (**Google Docs, fichiers PDF, Google Classroom et portails web**).
+Pensée comme une solution d'aide technologique moderne, fluide et sans distraction, Fluovox tire pleinement parti des **avancées récentes de l'intelligence artificielle vocale** (voix neuronales fluides, prosodie naturelle et synchronisation mot à mot à la milliseconde) **tout en protégeant strictement la vie privée de l'élève** (aucun compte requis, aucune collecte de données, aucune conservation de textes, et un mode **100 % hors-ligne** intégré).
+
+Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windows, Chromebook et GoogleBook**, directement dans les outils scolaires quotidiens (**Google Docs, fichiers PDF, Google Classroom et portails web**).
 
 ### Encadrement pédagogique — Ce que Fluovox fait et ne fait PAS
 
@@ -28,7 +30,7 @@ Pensée comme une alternative moderne, fluide et sans distraction aux logiciels 
 - **Navigation phrase par phrase (`⏮` / `⏭`) :** Permet de réécouter instantanément une phrase sans perdre son repère ni devoir resélectionner le texte.
 - **Lecteur PDF apaisant intégré :** Répare automatiquement les césures et retours à la ligne brisés des PDF scolaires, offre des thèmes visuels doux (*Crème / Clair / Sombre*), un agrandissement du texte (`A+`) et un mode d'espacement confortable.
 
-### B. Soutien à l'écriture et à l'orthographe (inspiration Lexibar)
+### B. Soutien à l'écriture et à l'orthographe phonétique
 - **Prédicteur phonétique 100 % hors-ligne (FR + EN) :** Permet à l'élève d'écrire « comme il l'entend » et de retrouver l'orthographe exacte en moins de 5 millisecondes :
   - *Français :* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
   - *Anglais langue seconde :* `bikoz` → **because**, `frend` → **friend**, `nolij` → **knowledge**, `thot` → **thought**.

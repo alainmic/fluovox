@@ -1,5 +1,5 @@
 /**
- * Fluovox — Offline Bilingual Phonetic Word Predictor (Lexibar-inspired)
+ * Fluovox — Offline Bilingual Phonetic Word Predictor
  *
  * Maps phonetic spellings in French (e.g. "farmasi" -> "pharmacie", "wazo" -> "oiseau",
  * "bato" -> "bateau", "kestion" -> "question", "boku" -> "beaucoup") and English ESL

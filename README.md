@@ -1,6 +1,6 @@
 # Fluovox — Bilingual AI Reading Assistant (FR-QC / EN)
 
-A modern, fluent alternative to **WordQ** built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**.
+A modern, privacy-first bilingual AI reading and writing assistant built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**. Fluovox takes full advantage of modern neural AI speech while protecting student privacy (no accounts, no telemetry, and a built-in 100% offline mode).
 
 ## Key Features
 
@@ -19,7 +19,7 @@ A modern, fluent alternative to **WordQ** built as a zero-install Chrome Extensi
   - Integrated **PDF.js Reader** with automatic hyphen/line-wrap repair, heading detection (clean pauses after titles without periods), click-any-sentence playback, and calm themes (Crème / Clair / Sombre).
   - Highlight sync fine-tuner (`-200 ms` to `+350 ms`) for speakers or Bluetooth headphones.
   - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` on Mac; `Ctrl+C` / `Alt + Space` / `Alt+Shift+L` on Windows & GoogleBook).
-- **Lexibar-Inspired Writing Assist (100% Offline):**
+- **Phonetic Writing Assist (100% Offline):**
   - Fast (< 5 ms) bilingual French & English **phonetic word predictor** (`farmasi` → `pharmacie`, `wazo` → `oiseau`, `bikoz` → `because`, `frend` → `friend`) backed by an 18,500+ word school frequency lexicon.
   - **Visual homophone clues** (emoji + 3-word cue for `verre/vert/ver/vers`, `a/à`, `ces/ses/c'est`, `their/there/they're`, etc.).
   - **Hear-before-picking (`🔊` & hover-to-hear)** + optional **sentence echo-back** when typing `.`, `!`, or `?`.

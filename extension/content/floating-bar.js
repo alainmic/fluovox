@@ -391,7 +391,7 @@
       }
       .toast.hidden { display: none; }
 
-      /* Main WordQ-inspired floating pill */
+      /* Main floating assistive pill */
       .bar {
         pointer-events: auto;
         display: flex;

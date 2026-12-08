@@ -163,7 +163,7 @@ export const DEFAULT_SETTINGS = {
   sentencePauseMs: 220,
   highlightOffsetMs: 60, // Gentle lead time in ms to cancel MP3 priming + IPC latency
 
-  // Writing Assist preferences (Lexibar-inspired phonetic predictor + echo-back)
+  // Writing Assist preferences (offline phonetic predictor + echo-back)
   enableWritingAssist: true,
   echoSentenceOnPeriod: false, // Read back each completed sentence when typing '.', '!', '?'
   speakCandidateOnHover: true, // Pronounce hovered/focused prediction word automatically

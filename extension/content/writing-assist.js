@@ -1,5 +1,5 @@
 /**
- * Fluovox — Inline Phonetic Word Predictor for Web Inputs (Lexibar-inspired)
+ * Fluovox — Inline Phonetic Word Predictor for Web Inputs
  *
  * Floats a calm Shadow DOM phonetic prediction popup beside <textarea> and text <input>
  * fields on web pages (Google Classroom, Gmail, Moodle, online quizzes, forms).

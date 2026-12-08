@@ -184,7 +184,7 @@ function renderControls() {
   renderSentences();
 }
 
-// --- Lexibar-inspired Phonetic Prediction Logic ---
+// --- Phonetic Prediction Logic ---
 function getWordAtCursor(textarea) {
   const pos = textarea.selectionStart ?? 0;
   const val = textarea.value;
@@ -269,7 +269,7 @@ function renderPredictions(predictions, query = '') {
     row.addEventListener('mousedown', (e) => e.preventDefault());
     row.addEventListener('click', () => insertPrediction(item.displayWord));
 
-    // Gentle hover-to-hear (Lexibar "écoute au survol")
+    // Gentle hover-to-hear ("écoute au survol")
     row.addEventListener('mouseenter', () => {
       if (!settings.speakCandidateOnHover) return;
       if (hoverSpeakTimer) clearTimeout(hoverSpeakTimer);
