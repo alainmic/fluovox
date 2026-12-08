@@ -7,7 +7,6 @@ import {
 } from '../shared/config.js';
 
 const el = {
-  saveBtn: document.getElementById('saveBtn'),
   saveStatus: document.getElementById('saveStatus'),
   engineCards: document.querySelectorAll('.engine-card'),
   fallbackToWebSpeech: document.getElementById('fallbackToWebSpeech'),
@@ -60,7 +59,8 @@ const OPTIONS_I18N = {
   fr: {
     title: 'Paramètres — Fluovox',
     subtitle: 'Voix IA québécoises (fr-CA) et anglaises (EN), vitesse adaptative et moteur IA local',
-    save: '💾 Enregistrer',
+    autoSaved: '✓ Enregistrement automatique',
+    savedNow: '✓ Enregistré',
     managedTitle: '🏫 Géré par votre établissement scolaire',
     echoLabel: 'Écho de phrase automatique après un point (. ! ?)',
     echoSub: "Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille",
@@ -79,7 +79,8 @@ const OPTIONS_I18N = {
   en: {
     title: 'Settings — Fluovox',
     subtitle: 'Fluent Canadian French (fr-CA) & English AI voices, per-language speed, and built-in offline AI',
-    save: '💾 Save Settings',
+    autoSaved: '✓ Auto-saved',
+    savedNow: '✓ Saved',
     managedTitle: '🏫 Managed by Your School / Organization',
     echoLabel: 'Automatic sentence echo-back on period (. ! ?)',
     echoSub: 'Immediately reads back each finished sentence so missing words are easy to catch by ear',
@@ -212,13 +213,19 @@ function readFormSettings() {
   };
 }
 
+let saveStatusTimer = null;
+
 async function persistForm(showConfirmation = true) {
   const patch = readFormSettings();
   await saveSettings(patch);
   chrome.runtime.sendMessage({ type: 'LISEUR_SETTINGS_UPDATED' }).catch(() => {});
   if (showConfirmation) {
-    setStatus(el.saveStatus, 'ok', '✓ Paramètres enregistrés!');
-    setTimeout(() => { el.saveStatus.className = 'status-msg'; }, 2600);
+    const dict = OPTIONS_I18N[el.uiLanguage.value] || OPTIONS_I18N.fr;
+    setStatus(el.saveStatus, 'ok', dict.savedNow);
+    if (saveStatusTimer) clearTimeout(saveStatusTimer);
+    saveStatusTimer = setTimeout(() => {
+      setStatus(el.saveStatus, 'ok', dict.autoSaved);
+    }, 1800);
   }
   return patch;
 }
@@ -257,11 +264,16 @@ async function runVoiceTest(engineOverride, lang, statusEl) {
 el.engineCards.forEach((card) => {
   card.addEventListener('click', () => {
     selectEngineCard(card.dataset.engine);
-    persistForm(false);
+    persistForm(true);
   });
 });
 
-el.saveBtn.addEventListener('click', () => persistForm(true));
+let keySaveTimer = null;
+el.azureKey.addEventListener('input', () => {
+  if (keySaveTimer) clearTimeout(keySaveTimer);
+  keySaveTimer = setTimeout(() => persistForm(true), 400);
+});
+el.azureKey.addEventListener('change', () => persistForm(true));
 
 el.speedFr.addEventListener('input', () => {
   el.speedFrVal.textContent = `${Number(el.speedFr.value).toFixed(2)}x`;
@@ -275,6 +287,10 @@ el.sentencePauseMs.addEventListener('input', () => {
 el.highlightOffsetMs.addEventListener('input', () => {
   const v = Number(el.highlightOffsetMs.value);
   el.highlightOffsetVal.textContent = `${v >= 0 ? '+' : ''}${v} ms`;
+});
+
+[el.speedFr, el.speedEn, el.sentencePauseMs, el.highlightOffsetMs].forEach((slider) => {
+  slider.addEventListener('change', () => persistForm(true));
 });
 
 el.testAzureFrBtn.addEventListener('click', () => runVoiceTest('azure', 'fr', el.azureTestStatus));
@@ -311,9 +327,10 @@ chrome.runtime.onMessage.addListener((msg) => {
 el.testMacFrBtn.addEventListener('click', () => runVoiceTest('webspeech', 'fr', el.macTestStatus));
 el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', el.macTestStatus));
 
-// Auto-save toggles and voice dropdowns smoothly
+// Auto-save all toggles, selects, and preferences smoothly
 [
   el.fallbackToWebSpeech,
+  el.azureRegion,
   el.azureVoiceFr,
   el.azureVoiceEn,
   el.localVoiceFr,
@@ -328,7 +345,7 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.uiLanguage
 ].forEach((ctrl) => ctrl.addEventListener('change', () => {
   if (ctrl === el.uiLanguage) applyOptionsLanguage(el.uiLanguage.value);
-  persistForm(false);
+  persistForm(true);
 }));
 
 el.exportProfileBtn.addEventListener('click', () => {
