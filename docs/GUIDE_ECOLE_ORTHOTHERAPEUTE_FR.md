@@ -99,7 +99,7 @@ Fluovox intègre nativement un schéma de stratégies d'entreprise Chrome (`chro
 ## 6. Aide-mémoire imprimable pour l'élève
 
 ### 📖 Pour écouter un texte
-1. **Pages web :** Surligne le texte puis clique **▶ Lire** (ou appuie sur **`⌥ Option + Espace`** sur Mac / **`Alt + Espace`** sur Windows & GoogleBook).
+1. **Pages web :** Surligne le texte puis clique **▶ Lire** (ou appuie sur **`⌥ Option + Espace`** sur Mac / **`Alt + R`** ou **`Ctrl + Shift + Y`** sur Windows, Chromebook & GoogleBook).
 2. **Google Docs :** Sélectionne ton texte puis clique **▶ Lire** dans la barre flottante en bas à droite.
 3. **PDF :** Clique sur l'icône **Fluovox** → **📄 Ouvrir ce PDF dans Fluovox**, puis clique sur n'importe quelle phrase pour l'écouter.
 4. **Trop vite ou trop lent?** Glisse la tortue 🐢 / le lièvre 🐇 ou clique sur le chiffre de vitesse (`0,75x`, `0,90x`, `1,00x`, `1,20x`).

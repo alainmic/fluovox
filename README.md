@@ -18,7 +18,7 @@ A modern, privacy-first bilingual AI reading and writing assistant built as a ze
   - Floating **Karaoke Caption Strip** + dedicated selection bridge for **Google Docs**.
   - Integrated **PDF.js Reader** with automatic hyphen/line-wrap repair, heading detection (clean pauses after titles without periods), click-any-sentence playback, and calm themes (Crème / Clair / Sombre).
   - Highlight sync fine-tuner (`-200 ms` to `+350 ms`) for speakers or Bluetooth headphones.
-  - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` on Mac; `Ctrl+C` / `Alt + Space` / `Alt+Shift+L` on Windows & GoogleBook).
+  - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` / `⌥R` on Mac; `Ctrl+C` / `Alt + R` / `Ctrl+Shift+Y` on Windows, Chromebook & GoogleBook).
 - **Phonetic Writing Assist (100% Offline):**
   - Fast (< 5 ms) bilingual French & English **phonetic word predictor** (`farmasi` → `pharmacie`, `wazo` → `oiseau`, `bikoz` → `because`, `frend` → `friend`) backed by an 18,500+ word school frequency lexicon.
   - **Visual homophone clues** (emoji + 3-word cue for `verre/vert/ver/vers`, `a/à`, `ces/ses/c'est`, `their/there/they're`, etc.).

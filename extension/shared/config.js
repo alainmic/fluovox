@@ -197,8 +197,8 @@ export function getPlatformShortcuts() {
   return {
     isMac: mac,
     copy: mac ? '⌘C' : 'Ctrl+C',
-    readQuick: mac ? '⌥ Option + Espace' : 'Alt + Espace',
-    readGlobal: mac ? '⌥⇧L' : 'Alt+Shift+L',
+    readQuick: mac ? '⌥ Option + Espace' : 'Alt + R',
+    readGlobal: mac ? '⌥⇧L' : 'Ctrl+Shift+Y',
     pauseGlobal: mac ? '⌥⇧P' : 'Alt+Shift+P',
     stopGlobal: mac ? '⌥⇧S' : 'Alt+Shift+S'
   };

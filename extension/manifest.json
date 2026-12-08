@@ -70,7 +70,7 @@
   "commands": {
     "read-selection": {
       "suggested_key": {
-        "default": "Alt+Shift+L",
+        "default": "Ctrl+Shift+Y",
         "mac": "Alt+Shift+L"
       },
       "description": "__MSG_cmdReadSelection__"

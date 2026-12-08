@@ -966,24 +966,110 @@
     }
   }, { signal: listenerAbort.signal });
 
-  // Convenient shortcut: Alt + Space (Option + Space on Mac)
-  document.addEventListener('keydown', (e) => {
-    if (e.altKey && e.code === 'Space' && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
-      const tag = document.activeElement?.tagName;
-      const hasStandardSel = (window.getSelection()?.toString() || '').trim().length > 0;
-      const isDocs = window.__liseurGDocs?.isGoogleDocs();
-      if (hasStandardSel || isDocs || (tag !== 'INPUT' && tag !== 'TEXTAREA')) {
-        e.preventDefault();
-        if (state.status === 'playing') {
-          sendMsg({ type: 'LISEUR_PAUSE' });
-        } else if (state.status === 'paused') {
-          sendMsg({ type: 'LISEUR_RESUME' });
-        } else {
-          triggerReadSelection();
-        }
-      }
+  let lastShortcutTs = 0;
+
+  function triggerReadOrToggleFromShortcut() {
+    const now = Date.now();
+    if (now - lastShortcutTs < 350) return;
+    lastShortcutTs = now;
+    if (state.status === 'playing') {
+      sendMsg({ type: 'LISEUR_PAUSE' });
+    } else if (state.status === 'paused') {
+      sendMsg({ type: 'LISEUR_RESUME' });
+    } else {
+      triggerReadSelection();
     }
-  }, { signal: listenerAbort.signal });
+  }
+
+  // Cross-platform keyboard shortcuts (capture phase + empty e.code fallback for GoogleBook/Android)
+  // Supported: Alt+R (Read/Relire — conflict-free on GoogleBook/ChromeOS/Windows),
+  //            Alt+Space (Option+Space on Mac), Alt+Shift+L / P / S, and Ctrl+Shift+Y.
+  function handleShortcutKeydown(e) {
+    if (e.isComposing) return;
+    if (typeof e.getModifierState === 'function' && e.getModifierState('AltGraph')) return;
+
+    const keyLower = (e.key || '').toLowerCase();
+    const isSpace = e.code === 'Space' || e.key === ' ' || e.key === '\u00a0' || e.keyCode === 32;
+    const isKey = (ch) => e.code === `Key${ch.toUpperCase()}` || keyLower === ch.toLowerCase();
+
+    const activeEl = document.activeElement;
+    const tag = activeEl?.tagName;
+    const isEditable = Boolean(
+      tag === 'INPUT' || tag === 'TEXTAREA' || activeEl?.isContentEditable
+    );
+    const hasStandardSel = (window.getSelection()?.toString() || '').trim().length > 0;
+    const isDocs = Boolean(window.__liseurGDocs?.isGoogleDocs());
+    const canTriggerQuick = hasStandardSel || isDocs || !isEditable;
+
+    // 1) Alt + Space OR Alt + R (Read / Pause / Resume)
+    if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (isSpace || isKey('r'))) {
+      if (canTriggerQuick || state.status === 'playing' || state.status === 'paused') {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerReadOrToggleFromShortcut();
+      }
+      return;
+    }
+
+    // 2) Alt + Shift + L  OR  Ctrl + Shift + Y (Read selection — works even if chrome.commands doesn't fire)
+    const isAltShiftL = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('l');
+    const isCtrlShiftY = e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && isKey('y');
+    if (isAltShiftL || isCtrlShiftY) {
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - lastShortcutTs < 350) return;
+      lastShortcutTs = now;
+      triggerReadSelection();
+      return;
+    }
+
+    // 3) Alt + Shift + P (Pause / Resume)
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('p')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - lastShortcutTs < 350) return;
+      lastShortcutTs = now;
+      if (state.status === 'playing') sendMsg({ type: 'LISEUR_PAUSE' });
+      else if (state.status === 'paused') sendMsg({ type: 'LISEUR_RESUME' });
+      return;
+    }
+
+    // 4) Alt + Shift + S (Stop)
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('s')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - lastShortcutTs < 350) return;
+      lastShortcutTs = now;
+      sendMsg({ type: 'LISEUR_STOP' });
+    }
+  }
+
+  window.addEventListener('keydown', handleShortcutKeydown, { capture: true, signal: listenerAbort.signal });
+
+  // Inside Google Docs, keystrokes fire inside the same-origin hidden editor iframe
+  if (window.__liseurGDocs?.isGoogleDocs()) {
+    const attachDocsIframeShortcuts = () => {
+      try {
+        const iframe = document.querySelector('.docs-texteventtarget-iframe');
+        const doc = iframe?.contentDocument;
+        if (doc && !doc.__fluovoxShortcutBound) {
+          doc.__fluovoxShortcutBound = true;
+          doc.addEventListener('keydown', handleShortcutKeydown, { capture: true, signal: listenerAbort.signal });
+          return true;
+        }
+      } catch {
+        // cross-origin or not ready yet
+      }
+      return false;
+    };
+    if (!attachDocsIframeShortcuts()) {
+      setTimeout(attachDocsIframeShortcuts, 1500);
+      setTimeout(attachDocsIframeShortcuts, 4000);
+    }
+  }
 
   // --- Dragging the Floating Dock ---
   let dragging = false;
@@ -1034,7 +1120,11 @@
         updateInlineHighlight(state.currentSentence, msg.wordIndex);
       }
     } else if (msg.type === 'LISEUR_TRIGGER_READ_SELECTION') {
-      triggerReadSelection();
+      const now = Date.now();
+      if (now - lastShortcutTs >= 350) {
+        lastShortcutTs = now;
+        triggerReadSelection();
+      }
     } else if (msg.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
       settings = { ...settings, ...msg.settings };
       renderUI();

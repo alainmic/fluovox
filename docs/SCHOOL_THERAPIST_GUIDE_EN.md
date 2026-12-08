@@ -99,7 +99,7 @@ Fluovox ships a native Chrome Enterprise policy schema (`chrome.storage.managed`
 ## 6. Printable Student Quick-Start Sheet
 
 ### 📖 Listening to Text
-1. **Web pages:** Highlight text and click **▶ Listen** (or press **`⌥ Option + Space`** on Mac / **`Alt + Space`** on Windows & GoogleBook).
+1. **Web pages:** Highlight text and click **▶ Listen** (or press **`⌥ Option + Space`** on Mac / **`Alt + R`** or **`Ctrl + Shift + Y`** on Windows, Chromebook & GoogleBook).
 2. **Google Docs:** Highlight your text and click **▶ Listen** on the floating bar at the bottom right.
 3. **PDFs:** Click the **Fluovox** icon → **📄 Open PDF in Fluovox**, then click any sentence to start reading right there.
 4. **Too fast or too slow?** Move the 🐢 / 🐇 slider or click the speed number (`0.75x`, `0.90x`, `1.00x`, `1.20x`).

@@ -390,6 +390,42 @@ document.addEventListener('drop', async (e) => {
   }
 });
 
+// Cross-platform reader keyboard shortcuts (GoogleBook / Android / ChromeOS / Windows / Mac)
+window.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  if (typeof e.getModifierState === 'function' && e.getModifierState('AltGraph')) return;
+  const keyLower = (e.key || '').toLowerCase();
+  const isSpace = e.code === 'Space' || e.key === ' ' || e.key === '\u00a0' || e.keyCode === 32;
+  const isKey = (ch) => e.code === `Key${ch.toUpperCase()}` || keyLower === ch.toLowerCase();
+  const activeTag = document.activeElement?.tagName;
+  const inTextField = activeTag === 'TEXTAREA' || activeTag === 'INPUT';
+
+  const isPlayShortcut =
+    (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (isSpace || isKey('r'))) ||
+    (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('l')) ||
+    (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && isKey('y'));
+
+  if (isPlayShortcut && !inTextField) {
+    e.preventDefault();
+    if (state.status === 'playing') chrome.runtime.sendMessage({ type: 'LISEUR_PAUSE' });
+    else if (state.status === 'paused') chrome.runtime.sendMessage({ type: 'LISEUR_RESUME' });
+    else if (docSentences.length) startFromSentence(0);
+    return;
+  }
+
+  if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('p')) {
+    e.preventDefault();
+    if (state.status === 'playing') chrome.runtime.sendMessage({ type: 'LISEUR_PAUSE' });
+    else if (state.status === 'paused') chrome.runtime.sendMessage({ type: 'LISEUR_RESUME' });
+    return;
+  }
+
+  if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && isKey('s')) {
+    e.preventDefault();
+    chrome.runtime.sendMessage({ type: 'LISEUR_STOP' });
+  }
+}, { capture: true });
+
 // Listen to live state & word ticks
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'LISEUR_STATE_UPDATE' && msg.state) {

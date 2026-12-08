@@ -163,12 +163,35 @@ try {
   assert.equal(barChecks.barRestored, true);
   console.log(`  ✓ 2. Floating bar controls verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed}, minimize/restore ok)`);
 
-  // Reset language mode back to 'auto' via clicks
-  await webPage.evaluate(() => {
+  // Reset language mode back to 'auto' via clicks & verify GoogleBook/Android empty-e.code shortcuts
+  const shortcutChecks = await webPage.evaluate(async () => {
     const sr = document.getElementById('fluovox-root').shadowRoot;
     sr.getElementById('langBtn').click(); // en
     sr.getElementById('langBtn').click(); // auto
+    const toast = sr.getElementById('toast');
+    const fireAndCheck = async (init) => {
+      toast.classList.add('hidden');
+      toast.textContent = '';
+      window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      await new Promise((r) => setTimeout(r, 80));
+      const fired = !toast.classList.contains('hidden') && toast.textContent.length > 0;
+      await new Promise((r) => setTimeout(r, 380)); // past 350ms debounce
+      return fired;
+    };
+    return {
+      altR: await fireAndCheck({ altKey: true, key: 'r', code: '' }),
+      altSpaceEmptyCode: await fireAndCheck({ altKey: true, key: ' ', code: '' }),
+      altShiftLEmptyCode: await fireAndCheck({ altKey: true, shiftKey: true, key: 'L', code: '' }),
+      ctrlShiftY: await fireAndCheck({ ctrlKey: true, shiftKey: true, key: 'Y', code: 'KeyY' })
+    };
   });
+  assert.deepEqual(shortcutChecks, {
+    altR: true,
+    altSpaceEmptyCode: true,
+    altShiftLEmptyCode: true,
+    ctrlShiftY: true
+  });
+  console.log('  ✓ 2b. GoogleBook/Android keyboard shortcuts verified (Alt+R, Alt+Space, Alt+Shift+L, Ctrl+Shift+Y)');
 
   // 3. Inline Phonetic Writing Assist — French ("farmasi" -> "pharmacie")
   await webPage.click('#editorFr');

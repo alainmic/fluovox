@@ -335,8 +335,10 @@
       hidePopup();
       return;
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '5') {
-      const idx = Number(e.key) - 1;
+    const digitFromCode = /^Digit([1-5])$/.exec(e.code || '')?.[1];
+    const pickedDigit = (e.key >= '1' && e.key <= '5') ? e.key : digitFromCode;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && pickedDigit) {
+      const idx = Number(pickedDigit) - 1;
       if (currentPredictions[idx]) {
         e.preventDefault();
         insertWord(currentPredictions[idx].displayWord);
