@@ -35,4 +35,4 @@ jobs:
           node tests/e2e_chromium.mjs
 
       - name: Verify clean Chrome Web Store release zip build
-        run: ./scripts/pack-cws.sh
+        run: bash ./scripts/pack-cws.sh
