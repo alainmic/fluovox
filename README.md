@@ -39,7 +39,8 @@ A modern, privacy-first bilingual AI reading and writing assistant built as a ze
 
 - **Français (Québec — Écoles, orthopédagogues, orthothérapeutes & orthophonistes) :** [docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md](docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md)
 - **English (Schools, SLPs & Learning Specialists):** [docs/SCHOOL_THERAPIST_GUIDE_EN.md](docs/SCHOOL_THERAPIST_GUIDE_EN.md)
-- **IT Admins (Chrome Enterprise / Google Admin Console / Exam Mode):** [docs/ADMIN_DEPLOYMENT_GUIDE.md](docs/ADMIN_DEPLOYMENT_GUIDE.md)
+- **Administrateurs TI (Français — Google Admin Console / MDM / Mode Examen) :** [docs/GUIDE_DEPLOIEMENT_ADMIN_FR.md](docs/GUIDE_DEPLOIEMENT_ADMIN_FR.md)
+- **IT Admins (English — Chrome Enterprise / Google Admin Console / Exam Mode):** [docs/ADMIN_DEPLOYMENT_GUIDE.md](docs/ADMIN_DEPLOYMENT_GUIDE.md)
 
 ---
 

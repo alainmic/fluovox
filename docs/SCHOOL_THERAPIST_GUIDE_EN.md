@@ -73,7 +73,30 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ---
 
-## 5. Printable Student Quick-Start Sheet
+## 5. School Administration & Centralized Deployment (Google Admin Console & MDM)
+
+![Fluovox Settings and school-managed configuration](screenshots/en/04-settings-en.png)
+
+Fluovox ships a native Chrome Enterprise policy schema (`chrome.storage.managed`) recognized automatically by **Google Admin Console** (Chromebooks, GoogleBooks, and managed Chrome), **macOS MDM** (Jamf, Kandji, Intune), and **Windows Group Policy / Intune**. School administrators and IT teams can configure Fluovox per Organizational Unit (OU)—such as *Students* or *Exam Accommodations*—with zero manual setup on student devices.
+
+### Admin Portal Capabilities
+
+| Admin Capability | Policy Controls | Benefit for Schools |
+| :--- | :--- | :--- |
+| **Silent Force-Install & Toolbar Pinning** | Force-install + pin to Chrome toolbar via Chrome Web Store in Google Admin Console | Fluovox appears pinned and ready automatically on every managed Chromebook, GoogleBook, Mac, or Windows PC in the target OU |
+| **Hidden & Locked School Azure Credentials** | `azureKey`, `azureKeyBackup`, `azureRegion` (`canadacentral`), `lockAzureConfig: true` | Deploy the school's Azure Speech account silently; the key is masked (`••••••`) and locked in Settings (displaying a *“🏫 Managed by Your School / Organization”* banner) so students cannot view or alter school credentials, with backup-key failover for zero-downtime key rotation |
+| **100% Offline Exam Mode** | `engine: "local"`, `allowedEngines: ["local", "webspeech"]`, `lockEngine: true` | Locks devices to offline speech engines during ministry or standardized exams so zero network requests leave the device while read-aloud remains available |
+| **Spelling Assessment Controls** | `forceDisableWritingAssist: true` | Disables the inline phonetic word predictor and the Side Panel **✍️ Writing** pad during spelling tests while keeping text-to-speech active for reading comprehension |
+| **School-Wide Pedagogical Defaults** | `defaultUiLanguage`, `defaultAzureVoiceFr`, `defaultAzureVoiceEn`, `defaultSpeedFr`, `defaultSpeedEn` | Pre-sets interface language, Canadian French/English neural voices, and starting speeds (e.g., `1.00x` FR and `0.85x` ESL) while still letting students adjust their personal reading pace |
+| **Zero-MDM Profile Sharing** | *Settings → 5. Profile Sharing* (**Export / Import JSON**) | Lets SLPs, learning specialists, and smaller schools without central MDM export a tuned student profile (voices, speeds, highlight preferences—personal API keys automatically stripped for safety) and import it on another device in seconds |
+
+> **School Azure Speech Budget Reference:** Small pilots (1–5 students) run free on Azure Speech **Free `F0`** (500,000 neural characters/month, hard-capped at $0). For school-wide deployments on **Standard `S0`** in **Canada Central**, typical daily use averages roughly **US$0.20–$0.60 per student per month** thanks to local in-memory caching of re-read sentences.
+
+➡️ **Full Technical Setup Guide (copy-paste JSON templates for Google Admin Console, macOS `.plist`, and Windows Registry/GPO):** [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).
+
+---
+
+## 6. Printable Student Quick-Start Sheet
 
 ### 📖 Listening to Text
 1. **Web pages:** Highlight text and click **▶ Listen** (or press **`⌥ Option + Space`** on Mac / **`Alt + Space`** on Windows & GoogleBook).

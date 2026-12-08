@@ -1,7 +1,8 @@
-# Fluovox — School IT & Chrome Enterprise Deployment Guide (EN / FR)
+# Fluovox — School IT & Chrome Enterprise Deployment Guide (English)
 
-> **Français / English:** Ce guide explique comment déployer Fluovox à grande échelle sur **Chromebook, GoogleBook, Mac et Windows** avec gestion centralisée des clés Azure scolaires et un **mode examen 100 % hors-ligne** via `chrome.storage.managed`.
-> This guide explains how IT administrators can deploy and manage Fluovox across **Chromebooks, GoogleBooks, Macs, and Windows PCs** with hidden school Azure keys and a **100% offline exam mode** via Chrome Enterprise policies.
+> **Version française :** Pour le guide complet en français, consultez [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).
+
+This guide explains how IT administrators can deploy and manage Fluovox across **Chromebooks, GoogleBooks, Macs, and Windows PCs** with hidden school Azure keys and a **100% offline exam mode** via Chrome Enterprise policies (`chrome.storage.managed`).
 
 ---
 

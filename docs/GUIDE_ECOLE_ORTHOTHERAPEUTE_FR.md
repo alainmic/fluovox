@@ -51,7 +51,7 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ![Lecteur PDF calme en thème Crème avec surlignage mot à mot](screenshots/fr/03-lecteur-pdf-fr.png)
 
-*(Pour le déploiement centralisé des clés Azure scolaires ou du mode examen hors-ligne sur Chromebook, Mac et Windows, voir [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).)*
+*(Pour le déploiement centralisé des clés Azure scolaires ou du mode examen hors-ligne sur Chromebook, Mac et Windows, voir [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).)*
 
 | Profil de l'élève | Moteur vocal recommandé | Réglages clés dans *Paramètres* |
 | :--- | :--- | :--- |
@@ -73,7 +73,30 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ---
 
-## 5. Aide-mémoire imprimable pour l'élève
+## 5. Administration scolaire et déploiement centralisé (Google Admin Console & MDM)
+
+![Paramètres Fluovox et réglages gérés par l'établissement](screenshots/fr/04-parametres-fr.png)
+
+Fluovox intègre nativement un schéma de stratégies d'entreprise Chrome (`chrome.storage.managed`), directement reconnu par la **Google Admin Console** (Chromebook, GoogleBook et Chrome géré), les solutions **MDM macOS** (Jamf, Kandji, Intune) et les **stratégies de groupe Windows (GPO / Intune)**. Les directions et équipes TI peuvent ainsi piloter l'extension par unité organisationnelle (UO) — par exemple *Élèves* ou *Évaluations / Examens* — sans aucune manipulation sur les postes des élèves.
+
+### Fonctionnalités disponibles dans le portail d'administration
+
+| Capacité d'administration | Contrôles / Stratégies | Bénéfice pour l'école |
+| :--- | :--- | :--- |
+| **Installation silencieuse et épinglage** | Déploiement forcé (*Force install + pin*) via Chrome Web Store dans la Google Admin Console | Fluovox apparaît automatiquement épinglé dans Chrome sur tous les appareils de l'UO, prêt à l'emploi dès la connexion de l'élève |
+| **Clés Azure scolaires masquées et verrouillées** | `azureKey`, `azureKeyBackup`, `azureRegion` (`canadacentral`), `lockAzureConfig: true` | L'école déploie son propre compte Azure Speech en arrière-plan; la clé est masquée (`••••••`) et verrouillée dans *Paramètres* (bandeau *« 🏫 Géré par votre établissement scolaire »*) afin qu'aucun élève ne puisse la consulter ou la modifier, avec bascule automatique sur clé de secours pour la rotation sans interruption |
+| **Mode Examen 100 % hors-ligne** | `engine: "local"`, `allowedEngines: ["local", "webspeech"]`, `lockEngine: true` | Bloque tout accès infonuagique pendant les épreuves ministérielles ou évaluations surveillées tout en conservant la lecture vocale |
+| **Encadrement des évaluations d'orthographe** | `forceDisableWritingAssist: true` | Désactive le prédicteur phonétique et le panneau **✍️ Écriture** dans une UO d'examen tout en laissant la synthèse vocale active pour la compréhension de lecture |
+| **Réglages pédagogiques par défaut** | `defaultUiLanguage`, `defaultAzureVoiceFr`, `defaultAzureVoiceEn`, `defaultSpeedFr`, `defaultSpeedEn` | Préconfigure la langue d'interface, les voix québécoises/anglaises et les vitesses initiales (ex. `1,00x` FR et `0,85x` anglais langue seconde) tout en laissant l'élève ajuster sa vitesse de confort |
+| **Partage de profil sans console MDM** | *Paramètres → 5. Partage de profil* (**Exporter / Importer JSON**) | Permet aux orthopédagogues et petites écoles sans console centrale de copier un profil élève complet (voix, vitesses, options de surlignage — clé API exclue automatiquement par sécurité) d'un appareil à l'autre en quelques secondes |
+
+> **Repère budgétaire Azure scolaire :** Un projet pilote (1 à 5 élèves) fonctionne gratuitement avec le palier **Azure Speech Free `F0`** (500 000 caractères neuronaux/mois, plafonné à 0 $). À l'échelle d'une école, le palier **Standard `S0`** dans **Canada Central** revient en moyenne à **~0,20 $ à 0,60 $ US par élève et par mois** grâce à la mise en cache locale des phrases relues.
+
+➡️ **Guide technique complet (modèles JSON prêts à copier pour Google Admin Console, `.plist` macOS et registre Windows) :** [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).
+
+---
+
+## 6. Aide-mémoire imprimable pour l'élève
 
 ### 📖 Pour écouter un texte
 1. **Pages web :** Surligne le texte puis clique **▶ Lire** (ou appuie sur **`⌥ Option + Espace`** sur Mac / **`Alt + Espace`** sur Windows & GoogleBook).
