@@ -125,7 +125,10 @@ try {
   const monitor = (p, label) => {
     p.on('pageerror', (e) => pageErrors.push(`[${label}] ${e.message}`));
     p.on('console', (m) => {
-      if (m.type() === 'error') consoleErrors.push(`[${label}] ${m.text()}`);
+      if (m.type() === 'error') {
+        const loc = m.location()?.url || '';
+        consoleErrors.push(`[${label}] ${m.text()}${loc ? ` (${loc})` : ''}`);
+      }
     });
   };
 
