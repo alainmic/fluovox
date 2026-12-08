@@ -99,6 +99,17 @@ check("<all_urls>" not in host_perms, "No required <all_urls> in host_permission
 war_resources = [r for entry in manifest.get("web_accessible_resources", []) for r in entry.get("resources", [])]
 check(not any("vendor/" in r for r in war_resources), "vendor/* not exposed via web_accessible_resources")
 
+# Validate managed_schema.json against Chrome's strict policy schema rules
+managed_schema_file = EXT / manifest.get("storage", {}).get("managed_schema", "")
+check(managed_schema_file.is_file(), "managed_schema.json exists")
+if managed_schema_file.is_file():
+    ms = json.loads(managed_schema_file.read_text(encoding="utf-8"))
+    bad_bounds = [
+        k for k, v in ms.get("properties", {}).items()
+        if v.get("type") == "number" and ("minimum" in v or "maximum" in v)
+    ]
+    check(len(bad_bounds) == 0, f"managed_schema.json has no invalid min/max on 'number' fields ({bad_bounds})")
+
 # Secrets hygiene
 config_src = (EXT / "shared/config.js").read_text(encoding="utf-8")
 check("azureKey: ''" in config_src, "No hardcoded Azure key in config.js")

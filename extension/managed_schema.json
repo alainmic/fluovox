@@ -65,16 +65,12 @@
     "defaultSpeedFr": {
       "title": "Default French Reading Speed",
       "description": "Default reading speed for French text (0.6 to 1.8).",
-      "type": "number",
-      "minimum": 0.6,
-      "maximum": 1.8
+      "type": "number"
     },
     "defaultSpeedEn": {
       "title": "Default English Reading Speed",
       "description": "Default reading speed for English text (0.6 to 1.8).",
-      "type": "number",
-      "minimum": 0.6,
-      "maximum": 1.8
+      "type": "number"
     }
   }
 }
