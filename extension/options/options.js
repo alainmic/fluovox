@@ -47,8 +47,116 @@ const el = {
   showKaraokeStrip: document.getElementById('showKaraokeStrip'),
   enableWritingAssist: document.getElementById('enableWritingAssist'),
   speakCandidateOnHover: document.getElementById('speakCandidateOnHover'),
-  echoSentenceOnPeriod: document.getElementById('echoSentenceOnPeriod')
+  echoSentenceOnPeriod: document.getElementById('echoSentenceOnPeriod'),
+  managedBanner: document.getElementById('managedBanner'),
+  managedDetails: document.getElementById('managedDetails'),
+  exportProfileBtn: document.getElementById('exportProfileBtn'),
+  importProfileBtn: document.getElementById('importProfileBtn'),
+  importProfileInput: document.getElementById('importProfileInput'),
+  profileStatus: document.getElementById('profileStatus')
 };
+
+const OPTIONS_I18N = {
+  fr: {
+    title: 'Paramètres — Fluovox',
+    subtitle: 'Voix IA québécoises (fr-CA) et anglaises (EN), vitesse adaptative et moteur IA local',
+    save: '💾 Enregistrer',
+    managedTitle: '🏫 Géré par votre établissement scolaire',
+    echoLabel: 'Écho de phrase automatique après un point (. ! ?)',
+    echoSub: "Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille",
+    profileTitle: '🏫 5. Partage de profil (Écoles & Orthopédagogues)',
+    profileSub: 'Exporte ou importe un profil JSON (voix, vitesses, préférences) pour configurer rapidement plusieurs appareils sans console MDM.',
+    exportBtn: '📤 Exporter le profil (JSON)',
+    importBtn: '📥 Importer un profil (JSON)',
+    h1: '🎙️ 1. Moteur de voix IA',
+    h2a: '☁️ Configuration Azure Neural TTS (Voix Québécoises)',
+    h2b: '🧠 IA Locale intégrée dans Chrome (Mac, Windows, GoogleBook)',
+    h2c: '🎧 Tester la voix système hors-ligne',
+    h3: '🐢 2. Vitesse, synchronisation et préférences bilingues',
+    h4: '✨ 3. Barre flottante & Surlignage',
+    h5: "✍️ 4. Aide à l'écriture (Prédicteur phonétique & Homophones)"
+  },
+  en: {
+    title: 'Settings — Fluovox',
+    subtitle: 'Fluent Canadian French (fr-CA) & English AI voices, per-language speed, and built-in offline AI',
+    save: '💾 Save Settings',
+    managedTitle: '🏫 Managed by Your School / Organization',
+    echoLabel: 'Automatic sentence echo-back on period (. ! ?)',
+    echoSub: 'Immediately reads back each finished sentence so missing words are easy to catch by ear',
+    profileTitle: '🏫 5. Profile Sharing (Schools & Therapists)',
+    profileSub: 'Export or import a JSON profile (voices, speeds, preferences) to configure multiple student devices in seconds without MDM.',
+    exportBtn: '📤 Export Profile (JSON)',
+    importBtn: '📥 Import Profile (JSON)',
+    h1: '🎙️ 1. AI Voice Engine',
+    h2a: '☁️ Azure Neural TTS Setup (Canadian French & English)',
+    h2b: '🧠 Built-in Local AI in Chrome (Mac, Windows, GoogleBook)',
+    h2c: '🎧 Test Offline System Voices',
+    h3: '🐢 2. Reading Speed, Highlight Sync & Bilingual Defaults',
+    h4: '✨ 3. Floating Bar & Highlighting',
+    h5: '✍️ 4. Writing Assist (Offline Phonetic Predictor & Homophones)'
+  }
+};
+
+function applyOptionsLanguage(lang) {
+  const dict = OPTIONS_I18N[lang] || OPTIONS_I18N.fr;
+  const isEn = lang === 'en';
+  document.documentElement.lang = isEn ? 'en' : 'fr';
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const k = node.getAttribute('data-i18n');
+    if (dict[k]) node.textContent = dict[k];
+  });
+  const headings = document.querySelectorAll('section.card > h2');
+  const keys = ['h1', 'h2a', 'h2b', 'h2c', 'h3', 'h4', 'h5'];
+  keys.forEach((k, i) => {
+    if (headings[i] && dict[k]) headings[i].textContent = dict[k];
+  });
+
+  if (isEn) {
+    const subs = document.querySelectorAll('section.card > p.subtitle');
+    if (subs[0]) subs[0].textContent = 'Choose your primary voice engine. If unavailable, Fluovox can automatically fall back to system voices so reading never stops.';
+    const cards = document.querySelectorAll('.engine-card');
+    if (cards[0]) {
+      cards[0].querySelector('.engine-title').innerHTML = 'Azure Neural TTS <span class="pill">Default</span>';
+      cards[0].querySelector('.engine-desc').innerHTML = 'Authentic Canadian French (Sylvie, Thierry, Antoine) &amp; clear English voices, exact millisecond word highlighting, <strong>500,000 free chars/month (F0)</strong>.';
+    }
+    if (cards[1]) {
+      cards[1].querySelector('.engine-title').innerHTML = 'Local AI (Chrome) <span class="pill green">Zero install</span>';
+      cards[1].querySelector('.engine-desc').innerHTML = '<strong>Piper neural voices</strong> running directly inside Chrome (Mac, Windows, GoogleBook). Downloaded once, then <strong>100% offline</strong>.';
+    }
+    if (cards[2]) {
+      cards[2].querySelector('.engine-title').innerHTML = 'System Voices <span class="pill green">No account</span>';
+      cards[2].querySelector('.engine-desc').innerHTML = 'Uses your device’s built-in voices (e.g., <strong>Amélie Premium</strong> on macOS). Works immediately with no API key.';
+    }
+    const fbSpan = el.fallbackToWebSpeech?.closest('.toggle-row')?.querySelector('span');
+    const fbSmall = el.fallbackToWebSpeech?.closest('.toggle-row')?.querySelector('small');
+    if (fbSpan) fbSpan.textContent = 'Automatically fall back to system voice when offline';
+    if (fbSmall) fbSmall.textContent = 'Ensures reading keeps working smoothly even without Wi-Fi';
+
+    const guide = document.querySelector('#azureSection .guide-box');
+    if (guide) {
+      guide.innerHTML = '<strong>Free 5-minute setup (one-time):</strong><ol><li>Sign in at <a href="https://portal.azure.com" target="_blank" rel="noopener">portal.azure.com</a>.</li><li>Click <strong>Create a resource</strong> → search <strong>Speech</strong> → <strong>Create</strong>.</li><li>Choose region <strong>Canada Central</strong> and tier <strong>Free F0</strong> (500,000 free chars/month, hard-capped at $0).</li><li>Open <strong>Keys and Endpoint</strong> and paste <strong>Key 1</strong> below.</li></ol>';
+    }
+    const lbl = (id, text) => { const n = document.querySelector(`label[for="${id}"]`); if (n) n.textContent = text; };
+    lbl('azureKey', 'Azure Speech API Key (Key 1)');
+    lbl('azureRegion', 'Azure Region');
+    lbl('azureVoiceFr', 'French Voice (Canadian French recommended)');
+    lbl('azureVoiceEn', 'English Voice (Clear / ESL)');
+    lbl('localVoiceFr', 'In-Browser Local AI Voice — French');
+    lbl('localVoiceEn', 'In-Browser Local AI Voice — English');
+    lbl('speedFr', 'Default Speed — French');
+    lbl('speedEn', 'Default Speed — English (ESL)');
+    lbl('sentencePauseMs', 'Natural pause between sentences');
+    lbl('highlightOffsetMs', 'Highlight lead time (audio / Bluetooth sync)');
+    lbl('uiLanguage', 'Interface Language');
+    el.testAzureFrBtn.textContent = '▶ Test French Voice';
+    el.testAzureEnBtn.textContent = '▶ Test English Voice';
+    el.testLocalFrBtn.textContent = '▶ Download / Test Local FR';
+    el.testLocalEnBtn.textContent = '▶ Download / Test Local EN';
+    el.clearLocalBtn.textContent = '🗑️ Clear Cache';
+    el.testMacFrBtn.textContent = '▶ Test System Voice FR';
+    el.testMacEnBtn.textContent = '▶ Test System Voice EN';
+  }
+}
 
 function populateSelect(selectEl, items) {
   selectEl.innerHTML = '';
@@ -218,7 +326,42 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.speakCandidateOnHover,
   el.echoSentenceOnPeriod,
   el.uiLanguage
-].forEach((ctrl) => ctrl.addEventListener('change', () => persistForm(false)));
+].forEach((ctrl) => ctrl.addEventListener('change', () => {
+  if (ctrl === el.uiLanguage) applyOptionsLanguage(el.uiLanguage.value);
+  persistForm(false);
+}));
+
+el.exportProfileBtn.addEventListener('click', () => {
+  const profile = readFormSettings();
+  // Strip personal API key by default from exported shareable student profiles
+  delete profile.azureKey;
+  delete profile.azureKeyBackup;
+  const blob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'fluovox-profile.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(el.profileStatus, 'ok', el.uiLanguage.value === 'en' ? '✓ Profile exported (API key omitted for safety)' : '✓ Profil exporté (clé API exclue par sécurité)');
+});
+
+el.importProfileBtn.addEventListener('click', () => el.importProfileInput.click());
+el.importProfileInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+    await saveSettings(parsed);
+    chrome.runtime.sendMessage({ type: 'LISEUR_SETTINGS_UPDATED' }).catch(() => {});
+    setStatus(el.profileStatus, 'ok', el.uiLanguage.value === 'en' ? '✓ Profile imported! Reloading…' : '✓ Profil importé! Rechargement…');
+    setTimeout(() => location.reload(), 650);
+  } catch (err) {
+    setStatus(el.profileStatus, 'err', `✗ ${err?.message || 'JSON invalide'}`);
+  }
+  e.target.value = '';
+});
 
 // --- Boot ---
 (async function init() {
@@ -259,4 +402,36 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.enableWritingAssist.checked = s.enableWritingAssist !== false;
   el.speakCandidateOnHover.checked = s.speakCandidateOnHover !== false;
   el.echoSentenceOnPeriod.checked = Boolean(s.echoSentenceOnPeriod);
+
+  applyOptionsLanguage(s.uiLanguage || 'fr');
+
+  // Enforce & surface Chrome Enterprise / School MDM managed policies cleanly
+  const m = s._managed;
+  if (m?.isManaged) {
+    const notes = [];
+    if (m.lockAzureConfig) {
+      el.azureKey.value = '••••••••••••••••••••••••••••';
+      el.azureKey.disabled = true;
+      el.azureRegion.disabled = true;
+      notes.push(s.uiLanguage === 'en' ? 'School Azure key configured & locked.' : 'Clé Azure scolaire configurée et verrouillée.');
+    }
+    if (m.lockEngine || (m.allowedEngines && m.allowedEngines.length < 3)) {
+      el.engineCards.forEach((card) => {
+        const eng = card.dataset.engine;
+        const blocked = m.lockEngine || (m.allowedEngines && !m.allowedEngines.includes(eng));
+        if (blocked && eng !== s.engine) {
+          card.style.opacity = '0.45';
+          card.style.pointerEvents = 'none';
+        }
+      });
+      notes.push(s.uiLanguage === 'en' ? `Allowed engines: ${m.allowedEngines.join(', ')}.` : `Moteurs autorisés : ${m.allowedEngines.join(', ')}.`);
+    }
+    if (m.forceDisableWritingAssist) {
+      el.enableWritingAssist.checked = false;
+      el.enableWritingAssist.disabled = true;
+      notes.push(s.uiLanguage === 'en' ? 'Writing Assist disabled by exam policy.' : 'Aide à l’écriture désactivée (mode examen).');
+    }
+    el.managedDetails.textContent = notes.join(' ');
+    el.managedBanner.classList.remove('hidden');
+  }
 })();

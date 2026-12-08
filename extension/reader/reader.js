@@ -408,6 +408,14 @@ chrome.runtime.onMessage.addListener((msg) => {
   applyTheme(settings.readerTheme || 'cream');
   fontSize = settings.readerFontSize || 21;
   el.docBody.style.fontSize = `${fontSize}px`;
+  if (settings.uiLanguage === 'en') {
+    document.documentElement.lang = 'en';
+    el.spacingBtn.textContent = '↔ Comfort';
+    el.loadNewBtn.textContent = '📄 Open PDF';
+    el.pickPdfBtn.textContent = '📄 Choose a PDF file';
+    el.loadPasteBtn.textContent = '📝 Read pasted text below';
+    el.backDropBtn.textContent = 'Load another document';
+  }
 
   chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {
     if (resp?.ok && resp.state) {

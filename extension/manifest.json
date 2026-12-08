@@ -29,6 +29,9 @@
   "side_panel": {
     "default_path": "sidepanel/sidepanel.html"
   },
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
   "permissions": [
     "storage",
     "unlimitedStorage",

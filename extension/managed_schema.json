@@ -1,0 +1,80 @@
+{
+  "type": "object",
+  "properties": {
+    "engine": {
+      "title": "Default Voice Engine",
+      "description": "Default speech engine for students: 'azure', 'local' (in-browser Piper offline), or 'webspeech' (OS voice).",
+      "type": "string",
+      "enum": ["azure", "local", "webspeech"]
+    },
+    "allowedEngines": {
+      "title": "Allowed Voice Engines (Exam / Policy Control)",
+      "description": "Restrict which voice engines students may use. Example: ['local', 'webspeech'] enforces 100% offline exam mode.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["azure", "local", "webspeech"]
+      }
+    },
+    "lockEngine": {
+      "title": "Lock Voice Engine Selection",
+      "description": "When true, students cannot change the active voice engine in Settings.",
+      "type": "boolean"
+    },
+    "azureKey": {
+      "title": "School Azure Speech Key (Primary)",
+      "description": "Microsoft Azure Speech subscription key deployed silently to managed devices.",
+      "type": "string"
+    },
+    "azureKeyBackup": {
+      "title": "School Azure Speech Key (Backup)",
+      "description": "Optional secondary Azure Speech key for automatic failover during key rotation.",
+      "type": "string"
+    },
+    "azureRegion": {
+      "title": "Azure Speech Region",
+      "description": "Azure region matching the school Speech resource (e.g., 'canadacentral').",
+      "type": "string"
+    },
+    "lockAzureConfig": {
+      "title": "Hide & Lock School Azure Credentials",
+      "description": "When true, hides the managed Azure API key and locks region settings in the UI so students cannot view or alter school credentials.",
+      "type": "boolean"
+    },
+    "forceDisableWritingAssist": {
+      "title": "Disable Phonetic Writing Assist (Exam Mode)",
+      "description": "When true, disables inline phonetic word prediction and the Side Panel Writing Pad while keeping read-aloud active.",
+      "type": "boolean"
+    },
+    "defaultUiLanguage": {
+      "title": "Default UI Language",
+      "description": "Default interface language ('fr' or 'en').",
+      "type": "string",
+      "enum": ["fr", "en"]
+    },
+    "defaultAzureVoiceFr": {
+      "title": "Default French Azure Voice",
+      "description": "Default French voice ID (e.g., 'fr-CA-SylvieNeural', 'fr-CA-ThierryNeural').",
+      "type": "string"
+    },
+    "defaultAzureVoiceEn": {
+      "title": "Default English Azure Voice",
+      "description": "Default English voice ID (e.g., 'en-CA-ClaraNeural', 'en-US-JennyNeural').",
+      "type": "string"
+    },
+    "defaultSpeedFr": {
+      "title": "Default French Reading Speed",
+      "description": "Default reading speed for French text (0.6 to 1.8).",
+      "type": "number",
+      "minimum": 0.6,
+      "maximum": 1.8
+    },
+    "defaultSpeedEn": {
+      "title": "Default English Reading Speed",
+      "description": "Default reading speed for English text (0.6 to 1.8).",
+      "type": "number",
+      "minimum": 0.6,
+      "maximum": 1.8
+    }
+  }
+}

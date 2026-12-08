@@ -512,8 +512,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
 
         case 'LISEUR_PREDICT_WORD': {
-          await sharedPredictor.ensureLoaded();
           const settings = await loadSettings();
+          if (settings._managed?.forceDisableWritingAssist) {
+            sendResponse({ ok: true, lang: 'fr', predictions: [], disabledByPolicy: true });
+            break;
+          }
+          await sharedPredictor.ensureLoaded();
           let lang = msg.lang;
           if (!lang || lang === 'auto') {
             const contextText = (msg.context || msg.query || '').trim();

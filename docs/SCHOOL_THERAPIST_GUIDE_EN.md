@@ -24,6 +24,9 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 ## 2. Clinical & Educational Benefits
 
 ### A. Reading Fluency & Comprehension
+
+![Web reading with synchronized sentence and word highlighting](screenshots/en/01-web-reading-en.png)
+
 - **Natural Neural Prosody (`fr-CA` & `en-CA`/`en-US`):** Legacy robotic TTS voices increase listening effort and fatigue. Fluovox's neural voices (*Sylvie*, *Thierry*, *Antoine*, *Jean* in Canadian French; *Clara*, *Liam*, *Jenny*, *Ava* in English) deliver natural phrasing, punctuation pauses, and clean pauses after headings—freeing working memory for comprehension.
 - **Exact Dual Highlighting (Sentence + Millisecond Word Sync):** Synchronized visual tracking reinforces grapheme-phoneme correspondence and sustains visual focus.
 - **Per-Language Speed Memory (Built for Bilingual / ESL Students):** Students adjust speed effortlessly (`0.60x`–`1.80x` or 1-tap presets `0.75x`, `0.90x`, `1.00x`, `1.20x`). Fluovox remembers separate defaults for **French** (e.g., `1.00x`) and **English as a Second Language** (e.g., `0.85x`) while keeping the UI in the student's primary language.
@@ -31,6 +34,9 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 - **Distraction-Free PDF Reader:** Built-in PDF.js reader repairs broken PDF hyphens and awkward line wraps, offers gentle visual themes (*Cream / Light / Dark*), scalable typography (`A+`), extra spacing, and click-any-sentence reading.
 
 ### B. Writing & Phonetic Spelling Support
+
+![Phonetic writing pad with homophone visual clues beside Google Docs](screenshots/en/02-phonetic-writing-en.png)
+
 - **100% Offline Phonetic Predictor (FR + EN):** Matches phonetic spellings to true orthography in under 5 milliseconds:
   - *French:* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
   - *English (ESL-tuned):* `bikoz` → **because**, `frend` → **friend**, `nolij` → **knowledge**, `woter` → **water**, `thot` → **thought**.
@@ -42,6 +48,10 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 ---
 
 ## 3. Recommended Configuration Profiles
+
+![Built-in PDF Reader in calm Cream theme with dual highlighting](screenshots/en/03-pdf-reader-en.png)
+
+*(For IT admins deploying hidden school Azure keys or offline exam mode via Google Admin Console / MDM, see [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).)*
 
 | Student Profile | Recommended Voice Engine | Key Settings |
 | :--- | :--- | :--- |

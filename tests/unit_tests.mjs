@@ -12,7 +12,7 @@ import {
 } from '../extension/shared/text-cleaner.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import { speedToSsmlRate, buildAzureSsml } from '../extension/offscreen/engines/azure-engine.js';
-import { AZURE_VOICES, DEFAULT_SETTINGS } from '../extension/shared/config.js';
+import { AZURE_VOICES, DEFAULT_SETTINGS, applyManagedPolicy } from '../extension/shared/config.js';
 import { PhoneticPredictor } from '../extension/shared/phonetic-predictor.js';
 
 let passed = 0;
@@ -173,6 +173,26 @@ test('English ESL phonetic predictor resolves tricky spellings and their/there/t
   const homophones = predictor.predict('their', 'en', 6).map((r) => r.word);
   assert.ok(homophones.includes('their') && homophones.includes('there') && homophones.includes("they're"),
     `Expected their/there/they're together, got: ${homophones.join(', ')}`);
+});
+
+test('applyManagedPolicy enforces school Azure key lock and offline exam mode', () => {
+  const classroom = applyManagedPolicy(DEFAULT_SETTINGS, {
+    azureKey: 'SCHOOL_KEY',
+    azureRegion: 'canadacentral',
+    lockAzureConfig: true
+  });
+  assert.equal(classroom.azureKey, 'SCHOOL_KEY');
+  assert.equal(classroom._managed.lockAzureConfig, true);
+
+  const exam = applyManagedPolicy(DEFAULT_SETTINGS, {
+    engine: 'local',
+    allowedEngines: ['local', 'webspeech'],
+    lockEngine: true,
+    forceDisableWritingAssist: true
+  });
+  assert.equal(exam.engine, 'local');
+  assert.equal(exam.enableWritingAssist, false);
+  assert.equal(exam._managed.forceDisableWritingAssist, true);
 });
 
 console.log(`\nAll ${passed} unit tests passed!`);

@@ -459,8 +459,27 @@ chrome.runtime.onMessage.addListener((msg) => {
 (async function init() {
   settings = await loadSettings();
   el.echoCheck.checked = Boolean(settings.echoSentenceOnPeriod);
+  const isEn = settings.uiLanguage === 'en';
+  if (isEn) {
+    document.documentElement.lang = 'en';
+    el.tabRead.textContent = '📖 Read';
+    el.tabWrite.textContent = '✍️ Write (Phonetic)';
+    el.openReaderBtn.textContent = '📄 PDF Reader';
+    el.readTextareaBtn.textContent = '▶ Read All';
+    el.copyWriteBtn.textContent = '📋 Copy';
+    el.clearTextareaBtn.textContent = 'Clear';
+    el.writeInput.placeholder = 'Type words how they sound (e.g., bikoz, frend, nolij, farmasi)… Click a suggestion or 🔊 to hear it first!';
+  }
   if (el.predHeaderLabel) {
-    el.predHeaderLabel.textContent = `Suggestions phonétiques (clic ou ${KEYS.isMac ? '⌥' : 'Alt+'}1…6)`;
+    el.predHeaderLabel.textContent = isEn
+      ? `Phonetic suggestions (click or ${KEYS.isMac ? '⌥' : 'Alt+'}1…6)`
+      : `Suggestions phonétiques (clic ou ${KEYS.isMac ? '⌥' : 'Alt+'}1…6)`;
+  }
+
+  // Respect School Exam Policy: hide Writing Pad when forceDisableWritingAssist is set
+  if (settings._managed?.forceDisableWritingAssist) {
+    el.tabWrite.style.display = 'none';
+    switchTab('read');
   }
 
   chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {

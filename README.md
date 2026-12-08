@@ -25,10 +25,21 @@ A modern, privacy-first bilingual AI reading and writing assistant built as a ze
   - **Hear-before-picking (`🔊` & hover-to-hear)** + optional **sentence echo-back** when typing `.`, `!`, or `?`.
   - Works inline on web forms/Google Classroom AND in the docked **Side Panel Writing Pad** alongside Google Docs.
 
-## Documentation for Schools & Therapists
+## Screenshots (English & Français)
+
+| Web Reading & Live Highlighting (FR) | Phonetic Writing Assist & Google Docs (FR) |
+| :---: | :---: |
+| ![Fluovox Web Reading FR](docs/screenshots/fr/01-lecture-web-fr.png) | ![Fluovox Phonetic Writing FR](docs/screenshots/fr/02-ecriture-phonetique-fr.png) |
+
+| Distraction-Free PDF Reader (EN) | Bilingual & School-Managed Settings (EN) |
+| :---: | :---: |
+| ![Fluovox PDF Reader EN](docs/screenshots/en/03-pdf-reader-en.png) | ![Fluovox Settings EN](docs/screenshots/en/04-settings-en.png) |
+
+## Documentation for Schools, Therapists & IT Admins
 
 - **Français (Québec — Écoles, orthopédagogues, orthothérapeutes & orthophonistes) :** [docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md](docs/GUIDE_ECOLE_ORTHOTHERAPEUTE_FR.md)
 - **English (Schools, SLPs & Learning Specialists):** [docs/SCHOOL_THERAPIST_GUIDE_EN.md](docs/SCHOOL_THERAPIST_GUIDE_EN.md)
+- **IT Admins (Chrome Enterprise / Google Admin Console / Exam Mode):** [docs/ADMIN_DEPLOYMENT_GUIDE.md](docs/ADMIN_DEPLOYMENT_GUIDE.md)
 
 ---
 

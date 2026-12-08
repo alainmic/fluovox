@@ -24,6 +24,9 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 ## 2. Apports cliniques et pédagogiques
 
 ### A. Soutien à la compréhension en lecture
+
+![Lecture web avec surlignage synchronisé et bandeau karaoké](screenshots/fr/01-lecture-web-fr.png)
+
 - **Voix neuronales fluides (accent québécois authentique) :** Contrairement aux voix robotiques qui augmentent la charge cognitive, les voix `fr-CA` (*Sylvie*, *Thierry*, *Antoine*, *Jean*) respectent l'intonation naturelle, la ponctuation et les pauses entre titres et paragraphes. L'élève consacre son énergie au *sens* plutôt qu'au décodage.
 - **Double surlignage synchronisé (phrase + mot à la milliseconde) :** Renforce la correspondance graphème-phonème et soutient le maintien attentionnel.
 - **Contrôle rapide de la vitesse + mémoire par langue :** Curseur fluide (`0,60x` à `1,80x`) et préréglages en un clic (`0,75x`, `0,90x`, `1,00x`, `1,20x`). Fluovox mémorise séparément la vitesse préférée en **français** (ex. `1,00x`) et en **anglais langue seconde** (ex. `0,85x`).
@@ -31,6 +34,9 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 - **Lecteur PDF apaisant intégré :** Répare automatiquement les césures et retours à la ligne brisés des PDF scolaires, offre des thèmes visuels doux (*Crème / Clair / Sombre*), un agrandissement du texte (`A+`) et un mode d'espacement confortable.
 
 ### B. Soutien à l'écriture et à l'orthographe phonétique
+
+![Panneau d'écriture phonétique et indices visuels d'homophones à côté de Google Docs](screenshots/fr/02-ecriture-phonetique-fr.png)
+
 - **Prédicteur phonétique 100 % hors-ligne (FR + EN) :** Permet à l'élève d'écrire « comme il l'entend » et de retrouver l'orthographe exacte en moins de 5 millisecondes :
   - *Français :* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
   - *Anglais langue seconde :* `bikoz` → **because**, `frend` → **friend**, `nolij` → **knowledge**, `thot` → **thought**.
@@ -42,6 +48,10 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 ---
 
 ## 3. Profils de réglages recommandés (pour l'intervenant)
+
+![Lecteur PDF calme en thème Crème avec surlignage mot à mot](screenshots/fr/03-lecteur-pdf-fr.png)
+
+*(Pour le déploiement centralisé des clés Azure scolaires ou du mode examen hors-ligne sur Chromebook, Mac et Windows, voir [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).)*
 
 | Profil de l'élève | Moteur vocal recommandé | Réglages clés dans *Paramètres* |
 | :--- | :--- | :--- |

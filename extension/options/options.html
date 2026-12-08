@@ -209,14 +209,19 @@
       <div class="brand">
         <img src="../icons/icon128.png" alt="Fluovox" />
         <div>
-          <h1>Paramètres — Fluovox</h1>
-          <p>Voix IA québécoises (fr-CA) et anglaises (EN), vitesse adaptative et moteur IA local</p>
+          <h1 data-i18n="title">Paramètres — Fluovox</h1>
+          <p data-i18n="subtitle">Voix IA québécoises (fr-CA) et anglaises (EN), vitesse adaptative et moteur IA local</p>
         </div>
       </div>
       <div class="btn-row" style="margin-top:0">
-        <button class="btn-primary" id="saveBtn">💾 Enregistrer</button>
+        <button class="btn-primary" id="saveBtn" data-i18n="save">💾 Enregistrer</button>
         <span class="status-msg" id="saveStatus"></span>
       </div>
+    </div>
+
+    <div class="guide-box hidden" id="managedBanner" style="margin-bottom:0;border-left-color:#16a34a;background:#f0fdf4;color:#166534">
+      <strong data-i18n="managedTitle">🏫 Géré par votre établissement scolaire</strong>
+      <div id="managedDetails" style="margin-top:4px"></div>
     </div>
 
     <!-- 1. Engine Selection -->
@@ -431,10 +436,22 @@
       </div>
       <div class="toggle-row">
         <div>
-          <span>Écho de phrase automatique après un point (. ! ?)</span>
-          <small>Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille</small>
+          <span data-i18n="echoLabel">Écho de phrase automatique après un point (. ! ?)</span>
+          <small data-i18n="echoSub">Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille</small>
         </div>
         <input type="checkbox" id="echoSentenceOnPeriod" />
+      </div>
+    </section>
+
+    <!-- 6. School / Therapist Profile Import & Export -->
+    <section class="card">
+      <h2 data-i18n="profileTitle">🏫 5. Partage de profil (Écoles &amp; Orthopédagogues)</h2>
+      <p class="subtitle" data-i18n="profileSub">Exporte ou importe un profil JSON (voix, vitesses, préférences) pour configurer rapidement plusieurs appareils sans console MDM.</p>
+      <div class="btn-row" style="margin-top:0">
+        <button id="exportProfileBtn" data-i18n="exportBtn">📤 Exporter le profil (JSON)</button>
+        <button id="importProfileBtn" data-i18n="importBtn">📥 Importer un profil (JSON)</button>
+        <input type="file" id="importProfileInput" accept="application/json,.json" style="display:none" />
+        <span class="status-msg" id="profileStatus"></span>
       </div>
     </section>
   </div>
