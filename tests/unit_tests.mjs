@@ -1,8 +1,14 @@
 /**
- * Fluovox — Automated Unit Tests (run with `node tests/unit_tests.mjs`)
+ * Fluovox — Production Unit Test Suite
+ *
+ * Run with:
+ *   node --test tests/unit_tests.mjs
+ *   node --test --experimental-test-coverage tests/unit_tests.mjs
  */
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+
 import {
   cleanTextForSpeech,
   splitIntoSentences,
@@ -11,35 +17,71 @@ import {
   estimateWordTimings
 } from '../extension/shared/text-cleaner.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
-import { speedToSsmlRate, buildAzureSsml } from '../extension/offscreen/engines/azure-engine.js';
-import { AZURE_VOICES, DEFAULT_SETTINGS, applyManagedPolicy } from '../extension/shared/config.js';
+import {
+  AZURE_VOICES,
+  DEFAULT_SETTINGS,
+  applyManagedPolicy,
+  getPlatformShortcuts,
+  isMacPlatform,
+  loadSettings,
+  saveSettings,
+  t
+} from '../extension/shared/config.js';
+import { getWordCue } from '../extension/shared/homophones.js';
 import { PhoneticPredictor } from '../extension/shared/phonetic-predictor.js';
+import {
+  speedToSsmlRate,
+  buildAzureSsml,
+  synthesizeAzure
+} from '../extension/offscreen/engines/azure-engine.js';
+import {
+  pickBestSystemVoice,
+  speakWithWebSpeech
+} from '../extension/offscreen/engines/webspeech-engine.js';
 
-let passed = 0;
-function test(name, fn) {
-  fn();
-  passed++;
-  console.log(`  ✓ ${name}`);
-}
+const lexiconRaw = JSON.parse(
+  fs.readFileSync(new URL('../extension/shared/lexicon.json', import.meta.url), 'utf8')
+);
+const predictor = new PhoneticPredictor();
+await predictor.ensureLoaded(async () => lexiconRaw);
 
-console.log('Running Fluovox unit tests...\n');
+// =========================================================================
+// 1. TEXT CLEANER, HEADING DETECTION & SENTENCE SPLITTER
+// =========================================================================
 
-test('cleanTextForSpeech joins PDF hyphenated line wraps', () => {
-  const raw = 'La com-\npréhension de lec-\nture est importante.';
-  assert.equal(cleanTextForSpeech(raw), 'La compréhension de lecture est importante.');
+test('cleanTextForSpeech handles empty, null, zero-width, soft-hyphens, and URLs', () => {
+  assert.equal(cleanTextForSpeech(''), '');
+  assert.equal(cleanTextForSpeech(null), '');
+  assert.equal(cleanTextForSpeech('Bon\u200Bjour\u00AD\u00A0tout\r\nle monde!'), 'Bonjour tout le monde!');
+  assert.equal(
+    cleanTextForSpeech('Voir https://www.quebec.ca/education/aide?tab=1 pour info.'),
+    'Voir quebec.ca pour info.'
+  );
 });
 
-test('cleanTextForSpeech preserves paragraph breaks while joining soft line wraps', () => {
-  const raw = 'Première ligne\ndu paragraphe un.\n\nDeuxième\nparagraphe.';
-  assert.equal(cleanTextForSpeech(raw), 'Première ligne du paragraphe un.\n\nDeuxième paragraphe.');
+test('cleanTextForSpeech joins PDF hyphenated line wraps and preserves paragraph breaks', () => {
+  assert.equal(
+    cleanTextForSpeech('La com-\npréhension de lec-\nture est importante.'),
+    'La compréhension de lecture est importante.'
+  );
+  assert.equal(
+    cleanTextForSpeech('Première ligne\ndu paragraphe un.\n\nDeuxième\nparagraphe.'),
+    'Première ligne du paragraphe un.\n\nDeuxième paragraphe.'
+  );
 });
 
-test('splitIntoSentences separates a heading without a period from the following paragraph', () => {
-  const raw = "Les baleines du Saint-Laurent\nAujourd'hui en classe de sciences, nous explorons le fleuve.";
-  const sents = splitIntoSentences(raw);
-  assert.equal(sents.length, 2);
-  assert.equal(sents[0].text, 'Les baleines du Saint-Laurent');
-  assert.equal(sents[1].text, "Aujourd'hui en classe de sciences, nous explorons le fleuve.");
+test('splitIntoSentences separates headings without periods, bullets, and complete lines', () => {
+  const heading = splitIntoSentences("Les baleines du Saint-Laurent\nAujourd'hui en classe de sciences, nous explorons le fleuve.");
+  assert.equal(heading.length, 2);
+  assert.equal(heading[0].text, 'Les baleines du Saint-Laurent');
+  assert.equal(heading[0].paragraphIndex, 0);
+  assert.equal(heading[1].paragraphIndex, 1);
+
+  const bullets = splitIntoSentences("Points importants\n• Lire lentement\n• Écouter la voix\n1. Relire sa phrase");
+  assert.equal(bullets.length, 4);
+
+  const completedLines = splitIntoSentences("Première phrase complète.\nDeuxième phrase sur nouvelle ligne.");
+  assert.equal(completedLines.length, 2);
 });
 
 test('splitIntoSentences keeps wrapped prose lines before proper nouns joined', () => {
@@ -49,86 +91,75 @@ test('splitIntoSentences keeps wrapped prose lines before proper nouns joined', 
   assert.equal(sents[0].text, "Aujourd'hui en classe de sciences, nous explorons le fleuve Saint-Laurent et les baleines.");
 });
 
-test('splitIntoSentences respects French/English abbreviations and decimals', () => {
-  const text = 'M. Tremblay habite au 3.14 boul. Saint-Laurent. Il enseigne le français! Est-ce clair?';
+test('splitIntoSentences respects abbreviations, initials, decimals, ellipses, and quotes', () => {
+  const text = 'M. Tremblay et J. K. Rowling habitent au 3.14 boul. Saint-Laurent. Attends... « Oui! » dit-il?';
   const sents = splitIntoSentences(text);
   assert.equal(sents.length, 3);
-  assert.equal(sents[0].text, 'M. Tremblay habite au 3.14 boul. Saint-Laurent.');
-  assert.equal(sents[1].text, 'Il enseigne le français!');
-  assert.equal(sents[2].text, 'Est-ce clair?');
+  assert.equal(sents[0].text, 'M. Tremblay et J. K. Rowling habitent au 3.14 boul. Saint-Laurent.');
+  assert.equal(sents[1].text, 'Attends...');
+  assert.equal(sents[2].text, '« Oui! » dit-il?');
+  assert.deepEqual(splitIntoSentences('   '), []);
 });
 
-test('tokenizeWords preserves French contractions and hyphens', () => {
+test('splitIntoSentences splits overlong unpunctuated sentences gracefully', () => {
+  const longClause = Array.from({ length: 40 }, (_, i) => `mot${i}`).join(' ') + '; ' +
+    Array.from({ length: 40 }, (_, i) => `suite${i}`).join(' ');
+  const sents = splitIntoSentences(longClause);
+  assert.ok(sents.length >= 2, `Expected long sentence split into >=2 chunks, got ${sents.length}`);
+  for (const s of sents) {
+    assert.ok(s.text.length <= 330, `Chunk too long: ${s.text.length}`);
+  }
+});
+
+test('tokenizeWords, mapWordBoundariesToTokens, and estimateWordTimings handle contractions & edge cases', () => {
   const tokens = tokenizeWords("Aujourd'hui, l'école peut-être fermée!");
-  assert.deepEqual(
-    tokens.map((w) => w.text),
-    ["Aujourd'hui", "l'école", 'peut-être', 'fermée']
-  );
-});
+  assert.deepEqual(tokens.map((w) => w.text), ["Aujourd'hui", "l'école", 'peut-être', 'fermée']);
 
-test('mapWordBoundariesToTokens handles split contractions without drifting', () => {
   const words = tokenizeWords("L'école est très belle.");
-  // Simulate Azure emitting "L'" and "école" as separate boundary events
-  const raw = [
+  const mapped = mapWordBoundariesToTokens(words, [
     { text: "L'", audioOffsetMs: 50, durationMs: 80 },
     { text: 'école', audioOffsetMs: 130, durationMs: 220 },
+    { text: ',', audioOffsetMs: 350, durationMs: 10 },
     { text: 'est', audioOffsetMs: 360, durationMs: 110 },
     { text: 'très', audioOffsetMs: 480, durationMs: 160 },
     { text: 'belle', audioOffsetMs: 650, durationMs: 240 }
-  ];
-  const mapped = mapWordBoundariesToTokens(words, raw);
-  assert.equal(mapped[0].wordIndex, 0);
-  assert.equal(mapped[1].wordIndex, 0);
-  assert.equal(mapped[2].wordIndex, 1);
-  assert.equal(mapped[3].wordIndex, 2);
-  assert.equal(mapped[4].wordIndex, 3);
-});
+  ]);
+  assert.deepEqual(mapped.map((m) => m.wordIndex), [0, 0, 1, 2, 3]);
+  assert.deepEqual(mapWordBoundariesToTokens([], []), []);
 
-test('estimateWordTimings produces monotonic timings summing to duration', () => {
   const sent = 'Bonjour, comment vas-tu aujourd’hui?';
-  const words = tokenizeWords(sent);
-  const timings = estimateWordTimings(sent, words, 2000);
-  assert.equal(timings.length, words.length);
+  const w2 = tokenizeWords(sent);
+  const timings = estimateWordTimings(sent, w2, 2000);
+  assert.equal(timings.length, w2.length);
   const last = timings[timings.length - 1];
   assert.ok(Math.abs(last.startMs + last.durationMs - 2000) < 0.01);
+  assert.deepEqual(estimateWordTimings(sent, w2, 0), []);
 });
 
-test('detectLanguage identifies Quebec French vs English accurately', () => {
+// =========================================================================
+// 2. LANGUAGE DETECTION
+// =========================================================================
+
+test('detectLanguage identifies French, English, contractions, and empty/neutral fallbacks', () => {
   assert.equal(detectLanguage("Bonjour! Aujourd'hui, nous lisons une histoire en classe.").lang, 'fr');
+  assert.equal(detectLanguage("Je suis dans la maison avec mon ami pour faire mes devoirs.").lang, 'fr');
+  assert.equal(detectLanguage("C'est vraiment plus facile quand la voix est claire.").lang, 'fr');
   assert.equal(detectLanguage("The students are reading an interesting story about science.").lang, 'en');
   assert.equal(detectLanguage("I don't think we should skip this chapter.").lang, 'en');
-  assert.equal(detectLanguage("C'est vraiment plus facile quand la voix est claire.").lang, 'fr');
+  assert.equal(detectLanguage("They're walking through the forest quickly.").lang, 'en');
+
+  const empty = detectLanguage('', 'en');
+  assert.equal(empty.lang, 'en');
+  assert.equal(empty.confidence, 0);
+
+  const digits = detectLanguage('12345 67890', 'fr');
+  assert.equal(digits.lang, 'fr');
+  assert.equal(digits.confidence, 0);
 });
 
-test('Azure SSML escapes XML and formats speed rate cleanly', () => {
-  assert.equal(speedToSsmlRate(1.0), '0%');
-  assert.equal(speedToSsmlRate(0.85), '-15%');
-  assert.equal(speedToSsmlRate(1.2), '+20%');
-
-  const ssml = buildAzureSsml({
-    text: '1 < 2 & "Bonjour"',
-    voice: 'fr-CA-SylvieNeural',
-    locale: 'fr-CA',
-    speed: 0.9
-  });
-  assert.ok(ssml.includes('fr-CA-SylvieNeural'));
-  assert.ok(ssml.includes('rate="-10%"'));
-  assert.ok(ssml.includes('1 &lt; 2 &amp; &quot;Bonjour&quot;'));
-});
-
-test('Default config uses Azure fr-CA Quebec voice and slower ESL English default', () => {
-  assert.equal(DEFAULT_SETTINGS.engine, 'azure');
-  assert.equal(DEFAULT_SETTINGS.azureVoiceFr, 'fr-CA-SylvieNeural');
-  assert.equal(DEFAULT_SETTINGS.speedFr, 1.0);
-  assert.equal(DEFAULT_SETTINGS.speedEn, 0.85);
-  assert.ok(AZURE_VOICES.fr.some((v) => v.id === 'fr-CA-SylvieNeural' && v.locale === 'fr-CA'));
-});
-
-const lexiconRaw = JSON.parse(
-  fs.readFileSync(new URL('../extension/shared/lexicon.json', import.meta.url), 'utf8')
-);
-const predictor = new PhoneticPredictor();
-await predictor.ensureLoaded(async () => lexiconRaw);
+// =========================================================================
+// 3. PHONETIC PREDICTOR & HOMOPHONE VISUAL CUES
+// =========================================================================
 
 test('French phonetic predictor resolves classic dysorthography spellings at #1', () => {
   const cases = [
@@ -147,18 +178,27 @@ test('French phonetic predictor resolves classic dysorthography spellings at #1'
   }
 });
 
-test('French homophone prediction surfaces visual clues for ver/verre/vert/vers', () => {
-  const res = predictor.predict('ver', 'fr', 6);
-  const words = res.map((r) => r.word);
-  for (const h of ['ver', 'verre', 'vert', 'vers']) {
-    assert.ok(words.includes(h), `Expected "${h}" in homophone list: ${words.join(', ')}`);
-  }
-  const verre = res.find((r) => r.word === 'verre');
-  assert.ok(verre.icon && verre.clue, 'Expected visual icon and clue on "verre"');
+test('Phonetic predictor preserves casing, handles prefixes, single chars, and gibberish safely', () => {
+  assert.equal(predictor.predict('Bato', 'fr', 3)[0]?.displayWord, 'Bateau');
+  assert.equal(predictor.predict('BATO', 'fr', 3)[0]?.displayWord, 'BATEAU');
+  assert.ok(predictor.predict('farm', 'fr', 5).some((r) => r.word === 'pharmacie'));
+  assert.ok(predictor.predict('e', 'fr', 5).length > 0);
+  assert.deepEqual(predictor.predict('', 'fr', 5), []);
+  assert.deepEqual(predictor.predict('!!!', 'fr', 5), []);
+  assert.deepEqual(predictor.predict('zxqwkjhg', 'fr', 5), []);
 });
 
-test('English ESL phonetic predictor resolves tricky spellings and their/there/they\'re homophones', () => {
-  const cases = [
+test('Homophone visual cues work for FR ver/verre/vert/vers, EN their/there/they\'re, and curly quotes', () => {
+  const frRes = predictor.predict('ver', 'fr', 6);
+  const frWords = frRes.map((r) => r.word);
+  for (const h of ['ver', 'verre', 'vert', 'vers']) {
+    assert.ok(frWords.includes(h), `Missing "${h}" in ${frWords.join(', ')}`);
+  }
+  assert.ok(getWordCue('c’est', 'fr')?.icon);
+  assert.ok(getWordCue('they’re', 'en')?.clue);
+  assert.equal(getWordCue('', 'fr'), null);
+
+  const enCases = [
     ['bikoz', 'because'],
     ['frend', 'friend'],
     ['woter', 'water'],
@@ -166,33 +206,249 @@ test('English ESL phonetic predictor resolves tricky spellings and their/there/t
     ['byutiful', 'beautiful'],
     ['tomoro', 'tomorrow']
   ];
-  for (const [typed, expected] of cases) {
-    const res = predictor.predict(typed, 'en', 5);
-    assert.equal(res[0]?.word, expected, `Expected "${typed}" -> "${expected}", got "${res[0]?.word}"`);
+  for (const [typed, expected] of enCases) {
+    assert.equal(predictor.predict(typed, 'en', 5)[0]?.word, expected);
   }
   const homophones = predictor.predict('their', 'en', 6).map((r) => r.word);
-  assert.ok(homophones.includes('their') && homophones.includes('there') && homophones.includes("they're"),
-    `Expected their/there/they're together, got: ${homophones.join(', ')}`);
+  assert.ok(homophones.includes('their') && homophones.includes('there') && homophones.includes("they're"));
 });
 
-test('applyManagedPolicy enforces school Azure key lock and offline exam mode', () => {
+test('Lexicon safety check: school wordlists exclude profanity', () => {
+  const frSet = new Set(lexiconRaw.fr.split(' '));
+  const enSet = new Set(lexiconRaw.en.split(' '));
+  for (const bad of ['putain', 'merde', 'tabarnak', 'connard']) {
+    assert.equal(frSet.has(bad), false, `Profanity found in FR lexicon: ${bad}`);
+  }
+  for (const bad of ['fuck', 'shit', 'bitch', 'asshole']) {
+    assert.equal(enSet.has(bad), false, `Profanity found in EN lexicon: ${bad}`);
+  }
+});
+
+// =========================================================================
+// 4. CONFIG, ENTERPRISE MANAGED POLICIES & STORAGE MIGRATION
+// =========================================================================
+
+test('Config defaults, i18n copy shortcut substitution, and managed policy enforcement', async () => {
+  assert.equal(DEFAULT_SETTINGS.engine, 'azure');
+  assert.equal(DEFAULT_SETTINGS.azureVoiceFr, 'fr-CA-SylvieNeural');
+  assert.equal(DEFAULT_SETTINGS.speedFr, 1.0);
+  assert.equal(DEFAULT_SETTINGS.speedEn, 0.85);
+  assert.ok(AZURE_VOICES.fr.some((v) => v.id === 'fr-CA-SylvieNeural' && v.locale === 'fr-CA'));
+
+  const keys = getPlatformShortcuts();
+  assert.equal(typeof isMacPlatform(), 'boolean');
+  assert.ok(t('gdocsHint', 'fr').includes(keys.copy));
+  assert.ok(t('gdocsHint', 'en').includes(keys.copy));
+
   const classroom = applyManagedPolicy(DEFAULT_SETTINGS, {
     azureKey: 'SCHOOL_KEY',
+    azureKeyBackup: 'SCHOOL_BACKUP',
     azureRegion: 'canadacentral',
-    lockAzureConfig: true
+    lockAzureConfig: true,
+    defaultUiLanguage: 'en',
+    defaultSpeedFr: 0.95,
+    defaultSpeedEn: 0.8,
+    defaultAzureVoiceFr: 'fr-CA-ThierryNeural',
+    defaultAzureVoiceEn: 'en-US-JennyNeural'
   });
   assert.equal(classroom.azureKey, 'SCHOOL_KEY');
+  assert.equal(classroom.uiLanguage, 'en');
+  assert.equal(classroom.speedFr, 0.95);
   assert.equal(classroom._managed.lockAzureConfig, true);
 
   const exam = applyManagedPolicy(DEFAULT_SETTINGS, {
-    engine: 'local',
+    engine: 'azure',
     allowedEngines: ['local', 'webspeech'],
     lockEngine: true,
     forceDisableWritingAssist: true
   });
-  assert.equal(exam.engine, 'local');
+  assert.equal(exam.engine, 'local'); // clamped to allowed offline engine!
   assert.equal(exam.enableWritingAssist, false);
   assert.equal(exam._managed.forceDisableWritingAssist, true);
+
+  // Test loadSettings & saveSettings with mocked chrome.storage (including legacy migration & locked-key protection)
+  let localStore = { liseurSettings: { localVoiceFr: 'quebec', localVoiceEn: 'af_heart', speedFr: 1.1 } };
+  const managedStore = { azureKey: 'LOCKED_SCHOOL_KEY', azureRegion: 'canadacentral', lockAzureConfig: true };
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async () => localStore,
+        set: async (obj) => { localStore = obj; }
+      },
+      managed: {
+        get: async () => managedStore
+      }
+    }
+  };
+
+  try {
+    const loaded = await loadSettings();
+    assert.equal(loaded.localVoiceFr, 'fr_FR-siwis-medium'); // migrated from legacy 'quebec'
+    assert.equal(loaded.localVoiceEn, 'en_US-lessac-medium'); // migrated from legacy 'af_heart'
+    assert.equal(loaded.azureKey, 'LOCKED_SCHOOL_KEY');
+
+    // Attempt to overwrite locked school key -> must be blocked!
+    const saved = await saveSettings({ azureKey: 'STUDENT_OVERRIDE', speedFr: 1.25 });
+    assert.equal(saved.azureKey, 'LOCKED_SCHOOL_KEY');
+    assert.equal(saved.speedFr, 1.25);
+  } finally {
+    delete globalThis.chrome;
+  }
 });
 
-console.log(`\nAll ${passed} unit tests passed!`);
+// =========================================================================
+// 5. AZURE NEURAL TTS ENGINE (SDK WORDBOUNDARY, KEY FAILOVER & REST FALLBACK)
+// =========================================================================
+
+test('Azure SSML escapes XML and formats speed rates cleanly', () => {
+  assert.equal(speedToSsmlRate(1.0), '0%');
+  assert.equal(speedToSsmlRate(0.85), '-15%');
+  assert.equal(speedToSsmlRate(1.2), '+20%');
+
+  const ssml = buildAzureSsml({
+    text: '1 < 2 & "Bonjour"',
+    voice: 'fr-CA-SylvieNeural',
+    locale: 'fr-CA',
+    speed: 0.9
+  });
+  assert.ok(ssml.includes('fr-CA-SylvieNeural'));
+  assert.ok(ssml.includes('rate="-10%"'));
+  assert.ok(ssml.includes('1 &lt; 2 &amp; &quot;Bonjour&quot;'));
+});
+
+test('synthesizeAzure captures SDK WordBoundary timestamps, fails over Key 1 -> Key 2, and falls back to REST', async () => {
+  await assert.rejects(
+    () => synthesizeAzure({ text: 'Test', words: [], lang: 'fr', speed: 1, settings: { azureKey: '' } }),
+    /AZURE_KEY_MISSING/
+  );
+
+  // Mock SpeechSDK v1.42 where Key 1 fails 401 and Key 2 succeeds with "WordBoundary" events
+  const triedKeys = [];
+  globalThis.window = {
+    SpeechSDK: {
+      ResultReason: { SynthesizingAudioCompleted: 10 },
+      PropertyId: { SpeechServiceResponse_RequestWordBoundary: 99 },
+      SpeechSynthesisOutputFormat: { Audio24Khz96KBitRateMonoMp3: 1 },
+      SpeechSynthesisBoundaryType: { Word: 'WordBoundary', Punctuation: 'PunctuationBoundary' },
+      SpeechConfig: {
+        fromSubscription: (key) => {
+          triedKeys.push(key);
+          return { key, setProperty() {} };
+        }
+      },
+      SpeechSynthesizer: class {
+        constructor(cfg) { this.cfg = cfg; }
+        speakSsmlAsync(_ssml, onResult, onError) {
+          if (this.cfg.key === 'BAD_KEY_1') {
+            onError('401 Unauthorized');
+            return;
+          }
+          this.wordBoundary?.(this, { boundaryType: 'WordBoundary', text: 'Bonjour', audioOffset: 1000000, duration: 3000000 });
+          this.wordBoundary?.(this, { boundaryType: 'PunctuationBoundary', text: '!', audioOffset: 4000000, duration: 500000 });
+          this.wordBoundary?.(this, { boundaryType: 'WordBoundary', text: 'Québec', audioOffset: 5000000, duration: 3500000 });
+          onResult({ reason: 10, audioData: new Uint8Array([1, 2, 3, 4]).buffer });
+        }
+        close() {}
+      }
+    }
+  };
+
+  try {
+    const words = tokenizeWords('Bonjour Québec!');
+    const res = await synthesizeAzure({
+      text: 'Bonjour Québec!',
+      words,
+      lang: 'fr',
+      speed: 1.0,
+      settings: { azureKey: 'BAD_KEY_1', azureKeyBackup: 'GOOD_KEY_2', azureRegion: 'canadacentral' }
+    });
+    assert.deepEqual(triedKeys, ['BAD_KEY_1', 'GOOD_KEY_2']);
+    assert.equal(res.exactTimings, true);
+    assert.equal(res.wordTimings.length, 2);
+    assert.equal(res.wordTimings[0].startMs, 100);
+    assert.equal(res.wordTimings[1].wordIndex, 1);
+
+    // Test WebSocket transient failure -> REST fallback
+    globalThis.window.SpeechSDK.SpeechSynthesizer = class {
+      speakSsmlAsync(_s, _ok, err) { err('WebSocket timeout'); }
+      close() {}
+    };
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([9, 8, 7]).buffer
+    });
+    try {
+      const restRes = await synthesizeAzure({
+        text: 'Bonjour',
+        words: tokenizeWords('Bonjour'),
+        lang: 'fr',
+        speed: 0.9,
+        settings: { azureKey: 'GOOD_KEY', azureRegion: 'canadacentral' }
+      });
+      assert.equal(restRes.exactTimings, false);
+      assert.equal(restRes.engineUsed, 'azure');
+      assert.equal(restRes.audioBlob.size, 3);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+// =========================================================================
+// 6. WEBSPEECH ENGINE (QUEBEC VOICE PRIORITY + FALLBACK WORD TRACKER)
+// =========================================================================
+
+test('pickBestSystemVoice prioritizes fr-CA Amélie Premium and en-CA/Enhanced voices', async () => {
+  const mockVoices = [
+    { name: 'Thomas', lang: 'fr-FR' },
+    { name: 'Amélie', lang: 'fr-CA' },
+    { name: 'Amélie (Premium)', lang: 'fr-CA' },
+    { name: 'Samantha', lang: 'en-US' },
+    { name: 'Ava (Enhanced)', lang: 'en-US' }
+  ];
+
+  globalThis.window = {
+    speechSynthesis: {
+      getVoices: () => mockVoices,
+      cancel() {},
+      pause() {},
+      resume() {},
+      speak(utter) {
+        setTimeout(() => {
+          utter.onstart?.();
+          setTimeout(() => utter.onend?.(), 90);
+        }, 5);
+      }
+    }
+  };
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) { this.text = text; }
+  };
+
+  try {
+    const bestFr = await pickBestSystemVoice('fr');
+    assert.equal(bestFr.name, 'Amélie (Premium)');
+    const bestEn = await pickBestSystemVoice('en');
+    assert.equal(bestEn.name, 'Ava (Enhanced)');
+
+    // Verify fallback word tracker fires even when browser emits zero native `onboundary` events!
+    const words = tokenizeWords('Bonjour les amis');
+    const seenWords = [];
+    const ctrl = speakWithWebSpeech({
+      text: 'Bonjour les amis',
+      words,
+      lang: 'fr',
+      speed: 1.0,
+      onWord: (idx) => seenWords.push(idx)
+    });
+    await ctrl.finished;
+    assert.ok(seenWords.includes(0), `Expected fallback word tracker to emit word 0, saw: ${seenWords}`);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.SpeechSynthesisUtterance;
+  }
+});

@@ -172,10 +172,26 @@ function splitParagraph(paragraph) {
       continue;
     }
 
-    // Consume any immediately following closing quotes/brackets (e.g. .» or .")
+    // Skip numbered list markers at the start of a sentence (e.g. "1. Relire sa phrase")
+    if (ch === '.' && /^\s*\d{1,3}$/.test(paragraph.slice(start, i))) {
+      continue;
+    }
+
+    // Consume any immediately following closing quotes/brackets (including French spaced " »")
     let end = i + 1;
-    while (end < len && /["'»”’)\]]/.test(paragraph[end])) {
-      end++;
+    while (end < len) {
+      if (/["'»”’)\]]/.test(paragraph[end])) {
+        end++;
+      } else if (paragraph[end] === ' ' && paragraph[end + 1] === '»') {
+        end += 2;
+      } else {
+        break;
+      }
+    }
+
+    // In French dialogue ("« Oui! » dit-il."), keep short dialogue attribution attached if lowercase follows
+    if (end < len && paragraph[end - 1] === '»' && /^\s+[a-zà-öø-ÿ]/.test(paragraph.slice(end))) {
+      continue;
     }
 
     // Must be end-of-paragraph or followed by whitespace

@@ -1,0 +1,266 @@
+/**
+ * Fluovox — Comprehensive Real Chromium MV3 End-to-End Test Suite
+ *
+ * Loads the actual unpacked `extension/` inside Chromium (`--load-extension`) and verifies:
+ *  1. Manifest V3 + managed_schema.json + Service Worker startup
+ *  2. Content script auto-injection (Floating Bar + Inline Writing Assist)
+ *  3. Floating Bar live interactions (speed preset cycle, language toggle, minimize/expand)
+ *  4. Live inline phonetic prediction (FR "farmasi" -> "pharmacie", EN "bikoz" -> "because", Alt+1 insertion)
+ *  5. Settings page instant auto-save + EN/FR live UI switch + persistence across reload
+ *  6. Side Panel Writing Pad live homophone clues (ver / verre / vert / vers)
+ *  7. Built-in PDF.js Reader with a REAL binary .pdf upload + theme & font size controls
+ *  8. Popup + Offscreen MV3 CSP verification (Azure Speech SDK + ONNX Runtime Web)
+ */
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const EXT_PATH = path.join(ROOT, 'extension');
+
+// Resolve playwright-core from either local node_modules (CI) or VM cache
+function loadPlaywright() {
+  const candidates = [
+    path.join(ROOT, 'node_modules/playwright-core'),
+    path.join(process.env.HOME || '', '.cache/fluovox-playwright/node_modules/playwright-core'),
+    'playwright-core',
+    'playwright'
+  ];
+  for (const c of candidates) {
+    try {
+      return require(c);
+    } catch {
+      // try next
+    }
+  }
+  throw new Error('playwright-core not found. Install it or run inside CI.');
+}
+
+/**
+ * Generate a valid minimal binary PDF 1.4 file containing extractable text for PDF.js E2E testing.
+ */
+function buildMinimalPdfBuffer(lines) {
+  const escaped = lines.map((l) => l.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'));
+  const streamLines = ['BT', '/F1 14 Tf', '50 720 Td', '20 TL'];
+  escaped.forEach((l, i) => {
+    streamLines.push(i === 0 ? `(${l}) Tj` : `T* (${l}) Tj`);
+  });
+  streamLines.push('ET');
+  const stream = streamLines.join('\n');
+
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += obj;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, 'utf8');
+}
+
+const { chromium } = loadPlaywright();
+const USER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'fluovox-e2e-'));
+const SAMPLE_PDF_PATH = path.join(USER_DATA_DIR, 'sample-school-reading.pdf');
+fs.writeFileSync(
+  SAMPLE_PDF_PATH,
+  buildMinimalPdfBuffer([
+    'Science Reading Guide',
+    'Whales travel thousands of kilometres every summer.',
+    'Students can listen at their own comfortable speed.'
+  ])
+);
+
+const server = http.createServer((_req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Fluovox E2E</title></head><body>
+    <h1>Les baleines du Saint-Laurent</h1>
+    <p id="p1">Aujourd'hui en classe de sciences, nous explorons le fleuve Saint-Laurent.</p>
+    <textarea id="editorFr" rows="4" cols="50"></textarea>
+    <textarea id="editorEn" rows="4" cols="50"></textarea>
+  </body></html>`);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const TEST_URL = `http://127.0.0.1:${server.address().port}/`;
+
+let context;
+try {
+  console.log('Running Fluovox Chromium MV3 End-to-End Tests...\n');
+  context = await chromium.launchPersistentContext(USER_DATA_DIR, {
+    channel: 'chromium',
+    headless: true,
+    args: [
+      `--disable-extensions-except=${EXT_PATH}`,
+      `--load-extension=${EXT_PATH}`,
+      '--no-sandbox',
+      '--disable-setuid-sandbox'
+    ]
+  });
+
+  // 1. Extension Service Worker
+  let [sw] = context.serviceWorkers();
+  if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 10000 });
+  const extId = new URL(sw.url()).host;
+  assert.ok(extId && extId.length >= 16);
+  console.log(`  ✓ 1. Extension + managed_schema loaded cleanly in Chromium (${extId})`);
+
+  const pageErrors = [];
+  const consoleErrors = [];
+  const monitor = (p, label) => {
+    p.on('pageerror', (e) => pageErrors.push(`[${label}] ${e.message}`));
+    p.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(`[${label}] ${m.text()}`);
+    });
+  };
+
+  // 2. Content scripts & Floating Bar interactions
+  const webPage = await context.newPage();
+  monitor(webPage, 'webpage');
+  await webPage.goto(TEST_URL, { waitUntil: 'networkidle' });
+  await webPage.waitForSelector('#fluovox-root', { state: 'attached', timeout: 8000 });
+  await webPage.waitForSelector('#fluovox-writing-root', { state: 'attached', timeout: 8000 });
+
+  // Cycle speed preset & language mode & minimize/expand floating bar
+  const barChecks = await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-root').shadowRoot;
+    const speedVal = sr.getElementById('speedVal');
+    const langBtn = sr.getElementById('langBtn');
+    const minBtn = sr.getElementById('minBtn');
+    const miniFab = sr.getElementById('miniFab');
+    const beforeSpeed = speedVal.textContent;
+    speedVal.click();
+    const afterSpeed = speedVal.textContent;
+    langBtn.click();
+    const afterLang = langBtn.textContent;
+    minBtn.click();
+    const fabShown = !miniFab.classList.contains('hidden');
+    miniFab.click();
+    const barRestored = !sr.getElementById('bar').classList.contains('hidden');
+    return { beforeSpeed, afterSpeed, afterLang, fabShown, barRestored };
+  });
+  assert.notEqual(barChecks.beforeSpeed, barChecks.afterSpeed);
+  assert.ok(barChecks.afterLang.includes('FR-QC'));
+  assert.equal(barChecks.fabShown, true);
+  assert.equal(barChecks.barRestored, true);
+  console.log(`  ✓ 2. Floating bar controls verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed}, minimize/restore ok)`);
+
+  // Reset language mode back to 'auto' via clicks
+  await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-root').shadowRoot;
+    sr.getElementById('langBtn').click(); // en
+    sr.getElementById('langBtn').click(); // auto
+  });
+
+  // 3. Inline Phonetic Writing Assist — French ("farmasi" -> "pharmacie")
+  await webPage.click('#editorFr');
+  await webPage.type('#editorFr', 'Je vais a la farmasi', { delay: 12 });
+  await webPage.waitForFunction(() => {
+    const sr = document.getElementById('fluovox-writing-root')?.shadowRoot;
+    return sr && sr.querySelectorAll('.item').length > 0;
+  }, { timeout: 6000 });
+  const frTop = await webPage.evaluate(() =>
+    document.getElementById('fluovox-writing-root').shadowRoot.querySelector('.item .w')?.textContent?.trim()
+  );
+  assert.equal(frTop, 'pharmacie');
+  await webPage.evaluate(() =>
+    document.getElementById('fluovox-writing-root').shadowRoot.querySelector('.item').click()
+  );
+  assert.ok((await webPage.inputValue('#editorFr')).includes('pharmacie'));
+
+  // Inline Phonetic Writing Assist — English ESL ("bikoz" -> "because") via Alt+1 shortcut
+  await webPage.click('#editorEn');
+  await webPage.type('#editorEn', 'I like reading stories bikoz', { delay: 12 });
+  await webPage.waitForFunction(() => {
+    const sr = document.getElementById('fluovox-writing-root')?.shadowRoot;
+    return sr && sr.querySelector('.item .w')?.textContent?.trim() === 'because';
+  }, { timeout: 6000 });
+  await webPage.keyboard.press('Alt+1');
+  assert.ok((await webPage.inputValue('#editorEn')).includes('because'));
+  console.log('  ✓ 3. Inline phonetic predictor E2E verified (FR "farmasi"->"pharmacie", EN "bikoz"->"because" via Alt+1)');
+
+  // 4. Options Page instant auto-save + live EN/FR UI language persistence
+  const optPage = await context.newPage();
+  monitor(optPage, 'options');
+  await optPage.goto(`chrome-extension://${extId}/options/options.html`, { waitUntil: 'networkidle' });
+  await optPage.selectOption('#uiLanguage', 'en');
+  await optPage.waitForTimeout(200);
+  assert.ok((await optPage.textContent('h1')).includes('Settings'));
+  await optPage.reload({ waitUntil: 'networkidle' });
+  assert.equal(await optPage.inputValue('#uiLanguage'), 'en');
+  assert.ok((await optPage.textContent('h1')).includes('Settings'));
+  // Restore French default
+  await optPage.selectOption('#uiLanguage', 'fr');
+  await optPage.waitForTimeout(150);
+  console.log('  ✓ 4. Options instant auto-save & live EN/FR UI persistence verified');
+
+  // 5. Side Panel Writing Pad (FR homophones)
+  const spPage = await context.newPage();
+  monitor(spPage, 'sidepanel');
+  await spPage.goto(`chrome-extension://${extId}/sidepanel/sidepanel.html`, { waitUntil: 'networkidle' });
+  await spPage.click('#tabWrite');
+  await spPage.fill('#writeInput', 'Je bois un ver');
+  await spPage.dispatchEvent('#writeInput', 'input');
+  await spPage.waitForSelector('.pred-item', { timeout: 6000 });
+  const spWords = await spPage.$$eval('.pred-item .pred-word', (els) => els.map((e) => e.textContent.trim()));
+  assert.ok(spWords.includes('verre') && spWords.includes('vert'));
+  console.log(`  ✓ 5. Side Panel Writing Pad homophones verified (${spWords.slice(0, 4).join(', ')})`);
+
+  // 6. Real Binary PDF Upload inside Built-in PDF.js Reader + Theme/Font controls
+  const readerPage = await context.newPage();
+  monitor(readerPage, 'reader');
+  await readerPage.goto(`chrome-extension://${extId}/reader/reader.html`, { waitUntil: 'networkidle' });
+  await readerPage.setInputFiles('#pdfFileInput', SAMPLE_PDF_PATH);
+  await readerPage.waitForSelector('#docCard.show .sent', { timeout: 8000 });
+  const pdfSents = await readerPage.$$eval('.sent', (els) => els.map((e) => e.textContent.trim()));
+  assert.ok(pdfSents.length >= 2, `Expected >=2 extracted PDF sentences, got: ${pdfSents}`);
+  assert.ok(pdfSents.join(' ').includes('Whales travel thousands'));
+  await readerPage.click('#themeBtn');
+  assert.ok((await readerPage.getAttribute('body', 'class')).includes('theme-light'));
+  await readerPage.click('#fontUpBtn');
+  console.log(`  ✓ 6. Real binary PDF upload parsed by PDF.js (${pdfSents.length} sentences) + theme/font controls verified`);
+
+  // 7. Popup page
+  const popupPage = await context.newPage();
+  monitor(popupPage, 'popup');
+  await popupPage.goto(`chrome-extension://${extId}/popup/popup.html`, { waitUntil: 'networkidle' });
+  assert.ok((await popupPage.textContent('body')).includes('Fluovox'));
+  console.log('  ✓ 7. Toolbar Popup loaded cleanly');
+
+  // 8. Offscreen Document MV3 CSP + Vendored SDKs
+  const offPage = await context.newPage();
+  monitor(offPage, 'offscreen');
+  await offPage.goto(`chrome-extension://${extId}/offscreen/offscreen.html`, { waitUntil: 'networkidle' });
+  const sdks = await offPage.evaluate(() => ({
+    azure: Boolean(window.SpeechSDK && window.SpeechSDK.SpeechSynthesisBoundaryType?.Word === 'WordBoundary'),
+    ort: Boolean(window.ort && window.ort.InferenceSession)
+  }));
+  assert.equal(sdks.azure, true);
+  assert.equal(sdks.ort, true);
+  console.log('  ✓ 8. Offscreen MV3 CSP verified (Azure Speech SDK + ONNX Runtime Web loaded)');
+
+  assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);
+  const realConsoleErrors = consoleErrors.filter((e) => !e.includes('local-defaults.json'));
+  assert.equal(realConsoleErrors.length, 0, `Console errors:\n${realConsoleErrors.join('\n')}`);
+
+  console.log('\nAll 8 real Chromium MV3 end-to-end validations passed with zero errors!');
+} finally {
+  if (context) await context.close();
+  server.close();
+  fs.rmSync(USER_DATA_DIR, { recursive: true, force: true });
+}

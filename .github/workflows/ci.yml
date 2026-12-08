@@ -1,0 +1,38 @@
+name: Fluovox CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Chrome Web Store & structural checks (86 checks)
+        run: python3 tests/verify_extension.py
+
+      - name: Run unit tests with V8 coverage
+        run: node --test --experimental-test-coverage tests/unit_tests.mjs
+
+      - name: Install Playwright Chromium & run MV3 E2E suite
+        run: |
+          npm install --no-save playwright-core
+          npx playwright-core install chromium
+          node tests/e2e_chromium.mjs
+
+      - name: Verify clean Chrome Web Store release zip build
+        run: ./scripts/pack-cws.sh

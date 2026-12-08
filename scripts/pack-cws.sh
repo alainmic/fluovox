@@ -10,7 +10,7 @@ python3 tests/verify_extension.py
 if command -v node >/dev/null 2>&1; then
   echo ""
   echo "2. Running JS unit tests..."
-  node tests/unit_tests.mjs
+  node --test tests/unit_tests.mjs
 fi
 
 echo ""
