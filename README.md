@@ -29,11 +29,9 @@ A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading 
 
 | Live Web Reading & Word-by-Word Highlighting (FR) | Offline Phonetic Writing & Homophones beside Google Docs (FR) |
 | :---: | :---: |
-| ![Fluovox Live Web Reading FR](docs/gifs/fr/01-lecture-web-fr.gif) | ![Fluovox Phonetic Writing FR](docs/gifs/fr/02-ecriture-phonetique-fr.gif) |
-
-| Distraction-Free PDF Reader & Calm Themes (EN) | Bilingual & School-Managed Settings (EN) |
-| :---: | :---: |
-| ![Fluovox PDF Reader EN](docs/gifs/en/03-pdf-reader-en.gif) | ![Fluovox Settings EN](docs/screenshots/en/04-settings-en.png) |
+| <img src="docs/gifs/fr/01-lecture-web-fr.gif" alt="Fluovox Live Web Reading FR" width="420" /> | <img src="docs/gifs/fr/02-ecriture-phonetique-fr.gif" alt="Fluovox Phonetic Writing FR" width="420" /> |
+| **Distraction-Free PDF Reader & Calm Themes (EN)** | **Bilingual & School-Managed Settings (EN)** |
+| <img src="docs/gifs/en/03-pdf-reader-en.gif" alt="Fluovox PDF Reader EN" width="420" /> | <img src="docs/screenshots/en/04-settings-en.png" alt="Fluovox Settings EN" width="420" /> |
 
 ## Documentation for Schools, Therapists & IT Admins
 
