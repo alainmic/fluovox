@@ -27,7 +27,7 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ### A. Reading Fluency & Comprehension
 
-![Web reading with synchronized sentence and word highlighting](screenshots/en/01-web-reading-en.png)
+![Animated demo: web reading with live word-by-word highlighting and speed control](gifs/en/01-web-reading-en.gif)
 
 - **Natural Neural Prosody (`fr-CA` & `en-CA`/`en-US`):** Legacy robotic TTS voices increase listening effort and fatigue. Fluovox's neural voices (*Sylvie*, *Thierry*, *Antoine*, *Jean* in Canadian French; *Clara*, *Liam*, *Jenny*, *Ava* in English) deliver natural phrasing, punctuation pauses, and clean pauses after headings—freeing working memory for comprehension.
 - **Exact Dual Highlighting (Sentence + Millisecond Word Sync):** Synchronized visual tracking reinforces grapheme-phoneme correspondence and sustains visual focus.
@@ -37,7 +37,7 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ### B. Writing & Phonetic Spelling Support
 
-![Phonetic writing pad with homophone visual clues beside Google Docs](screenshots/en/02-phonetic-writing-en.png)
+![Animated demo: offline phonetic predictor and visual homophone clues beside Google Docs](gifs/en/02-phonetic-writing-en.gif)
 
 - **100% Offline Phonetic Predictor (FR + EN):** Matches phonetic spellings to true orthography in under 5 milliseconds:
   - *French:* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
@@ -51,7 +51,7 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ## 3. Recommended Configuration Profiles
 
-![Built-in PDF Reader in calm Cream theme with dual highlighting](screenshots/en/03-pdf-reader-en.png)
+![Animated demo: built-in calm PDF reader with word-by-word highlighting and theme switching](gifs/en/03-pdf-reader-en.gif)
 
 *(For IT admins deploying hidden school Azure keys or offline exam mode via Google Admin Console / MDM, see [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).)*
 

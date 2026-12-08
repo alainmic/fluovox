@@ -25,15 +25,15 @@ A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading 
   - **Hear-before-picking (`🔊` & hover-to-hear)** + optional **sentence echo-back** when typing `.`, `!`, or `?`.
   - Works inline on web forms/Google Classroom AND in the docked **Side Panel Writing Pad** alongside Google Docs.
 
-## Screenshots (English & Français)
+## Interactive Demos (English & Français)
 
-| Web Reading & Live Highlighting (FR) | Phonetic Writing Assist & Google Docs (FR) |
+| Live Web Reading & Word-by-Word Highlighting (FR) | Offline Phonetic Writing & Homophones beside Google Docs (FR) |
 | :---: | :---: |
-| ![Fluovox Web Reading FR](docs/screenshots/fr/01-lecture-web-fr.png) | ![Fluovox Phonetic Writing FR](docs/screenshots/fr/02-ecriture-phonetique-fr.png) |
+| ![Fluovox Live Web Reading FR](docs/gifs/fr/01-lecture-web-fr.gif) | ![Fluovox Phonetic Writing FR](docs/gifs/fr/02-ecriture-phonetique-fr.gif) |
 
-| Distraction-Free PDF Reader (EN) | Bilingual & School-Managed Settings (EN) |
+| Distraction-Free PDF Reader & Calm Themes (EN) | Bilingual & School-Managed Settings (EN) |
 | :---: | :---: |
-| ![Fluovox PDF Reader EN](docs/screenshots/en/03-pdf-reader-en.png) | ![Fluovox Settings EN](docs/screenshots/en/04-settings-en.png) |
+| ![Fluovox PDF Reader EN](docs/gifs/en/03-pdf-reader-en.gif) | ![Fluovox Settings EN](docs/screenshots/en/04-settings-en.png) |
 
 ## Documentation for Schools, Therapists & IT Admins
 

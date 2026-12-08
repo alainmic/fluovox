@@ -27,7 +27,7 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ### A. Soutien à la compréhension en lecture
 
-![Lecture web avec surlignage synchronisé et bandeau karaoké](screenshots/fr/01-lecture-web-fr.png)
+![Démo animée : lecture web avec surlignage synchronisé mot à mot et contrôle de vitesse](gifs/fr/01-lecture-web-fr.gif)
 
 - **Voix neuronales fluides (accent québécois authentique) :** Contrairement aux voix robotiques qui augmentent la charge cognitive, les voix `fr-CA` (*Sylvie*, *Thierry*, *Antoine*, *Jean*) respectent l'intonation naturelle, la ponctuation et les pauses entre titres et paragraphes. L'élève consacre son énergie au *sens* plutôt qu'au décodage.
 - **Double surlignage synchronisé (phrase + mot à la milliseconde) :** Renforce la correspondance graphème-phonème et soutient le maintien attentionnel.
@@ -37,7 +37,7 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ### B. Soutien à l'écriture et à l'orthographe phonétique
 
-![Panneau d'écriture phonétique et indices visuels d'homophones à côté de Google Docs](screenshots/fr/02-ecriture-phonetique-fr.png)
+![Démo animée : prédicteur phonétique et indices visuels d'homophones à côté de Google Docs](gifs/fr/02-ecriture-phonetique-fr.gif)
 
 - **Prédicteur phonétique 100 % hors-ligne (FR + EN) :** Permet à l'élève d'écrire « comme il l'entend » et de retrouver l'orthographe exacte en moins de 5 millisecondes :
   - *Français :* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
@@ -51,7 +51,7 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ## 3. Profils de réglages recommandés (pour l'intervenant)
 
-![Lecteur PDF calme en thème Crème avec surlignage mot à mot](screenshots/fr/03-lecteur-pdf-fr.png)
+![Démo animée : lecteur PDF calme avec surlignage mot à mot et changement de thèmes](gifs/fr/03-lecteur-pdf-fr.gif)
 
 *(Pour le déploiement centralisé des clés Azure scolaires ou du mode examen hors-ligne sur Chromebook, Mac et Windows, voir [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).)*
 
