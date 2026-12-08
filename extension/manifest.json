@@ -1,0 +1,96 @@
+{
+  "manifest_version": 3,
+  "name": "Fluovox — Lecteur vocal intelligent (FR-QC / EN)",
+  "short_name": "Fluovox",
+  "version": "1.0.0",
+  "description": "Lecteur vocal IA fluide avec accent québécois (fr-CA) et anglais (EN), contrôle rapide de la vitesse, surlignage mot à mot, Google Docs et PDF.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Fluovox",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options/options.html",
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "activeTab",
+    "contextMenus",
+    "offscreen",
+    "sidePanel",
+    "clipboardRead",
+    "scripting"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "host_permissions": [
+    "https://*.tts.speech.microsoft.com/*",
+    "https://*.api.cognitive.microsoft.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "content/gdocs-bridge.js",
+        "content/floating-bar.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "commands": {
+    "read-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+L",
+        "mac": "Alt+Shift+L"
+      },
+      "description": "Lire le texte sélectionné"
+    },
+    "toggle-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P"
+      },
+      "description": "Mettre en pause ou reprendre la lecture"
+    },
+    "stop-reading": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Arrêter la lecture"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*",
+        "reader/*",
+        "vendor/pdfjs/*",
+        "vendor/piper/*"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

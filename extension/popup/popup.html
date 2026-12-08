@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fluovox</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 300px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 15px;
+      color: #1e3a8a;
+    }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .badge.warn {
+      background: #fef3c7;
+      color: #b45309;
+    }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    button:hover { background: #eff6ff; border-color: #93c5fd; }
+    button.primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    button.primary:hover { filter: brightness(1.06); }
+    button.pdf-cta {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    button.pdf-cta:hover { background: #fef3c7; }
+    .hidden { display: none; }
+    .hint {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.45;
+      padding: 8px 10px;
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .kbd {
+      display: inline-block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="../icons/icon32.png" alt="Fluovox" />
+      <span>Fluovox</span>
+    </div>
+    <span class="badge" id="engineBadge">Azure IA</span>
+  </div>
+
+  <div class="stack">
+    <button class="primary" id="readSelBtn">▶ Lire la sélection sur cette page</button>
+    <button class="pdf-cta hidden" id="openCurrentPdfBtn">📄 Ouvrir ce PDF dans Fluovox</button>
+    <button id="sidePanelBtn">💬 Panneau latéral (Karaoké &amp; PDF)</button>
+    <button id="readerBtn">📖 Lecteur PDF &amp; Mode Lecture calme</button>
+    <button id="toggleBarBtn">🎛 Afficher / réduire la barre flottante</button>
+    <button id="optionsBtn">⚙ Paramètres, Voix Québec &amp; IA Locale</button>
+  </div>
+
+  <div class="hint" id="hintBox">
+    Raccourci rapide : <span class="kbd" id="kbdQuick">Alt + Espace</span> ou <span class="kbd" id="kbdGlobal">Alt+Shift+L</span> pour lire le texte sélectionné.
+  </div>
+
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>

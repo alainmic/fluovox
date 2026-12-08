@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fluovox — Lecteur PDF &amp; Mode Lecture</title>
+  <style>
+    :root {
+      --bg: #f8f4e8;
+      --paper: #fffdf7;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e5dec9;
+      --sent-bg: rgba(254, 240, 138, 0.62);
+      --word-bg: #2563eb;
+      --word-fg: #ffffff;
+    }
+    body.theme-light {
+      --bg: #f1f5f9;
+      --paper: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    body.theme-dark {
+      --bg: #0f172a;
+      --paper: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --sent-bg: rgba(250, 204, 21, 0.22);
+      --word-bg: #facc15;
+      --word-fg: #0f172a;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--paper);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+
+    .group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 15px;
+      color: #2563eb;
+      margin-right: 6px;
+    }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+
+    button {
+      font-family: inherit;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: filter 0.12s, background 0.12s;
+    }
+    button:hover { filter: brightness(0.95); }
+    button:disabled { opacity: 0.4; cursor: default; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #ffffff;
+      border: none;
+      padding: 8px 18px;
+    }
+    .btn-primary.playing {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+    }
+
+    .speed-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+    .speed-wrap input[type="range"] {
+      width: 96px;
+      accent-color: #2563eb;
+    }
+    .preset-chip {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .preset-chip.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    .notice-bar {
+      background: #fffbeb;
+      color: #92400e;
+      border-bottom: 1px solid #fde68a;
+      padding: 8px 20px;
+      font-size: 13px;
+      display: none;
+    }
+    .notice-bar.show { display: block; }
+
+    main {
+      flex: 1;
+      max-width: 860px;
+      width: 100%;
+      margin: 26px auto 64px;
+      padding: 0 20px;
+    }
+
+    .dropzone {
+      background: var(--paper);
+      border: 2px dashed #93c5fd;
+      border-radius: 20px;
+      padding: 40px 28px;
+      text-align: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dropzone.dragover {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+    .dropzone h1 {
+      margin: 0 0 10px;
+      font-size: 22px;
+    }
+    .dropzone p {
+      color: var(--muted);
+      margin: 0 0 20px;
+      line-height: 1.5;
+    }
+    .drop-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .paste-area {
+      width: 100%;
+      min-height: 120px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 15px;
+      background: var(--bg);
+      color: var(--text);
+      margin-top: 10px;
+    }
+
+    .doc-card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 34px 40px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+      display: none;
+    }
+    .doc-card.show { display: block; }
+
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .doc-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+    }
+    .doc-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .doc-body {
+      font-size: 21px;
+      line-height: 1.85;
+      letter-spacing: 0.02em;
+      word-spacing: 0.08em;
+    }
+    .doc-body.wide-spacing {
+      letter-spacing: 0.06em;
+      word-spacing: 0.16em;
+      line-height: 2.05;
+    }
+
+    .page-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 28px 0 16px;
+    }
+    .page-divider::before,
+    .page-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .doc-para {
+      margin: 0 0 18px 0;
+    }
+
+    .sent {
+      cursor: pointer;
+      border-radius: 6px;
+      padding: 2px 3px;
+      transition: background-color 0.12s ease;
+    }
+    .sent:hover {
+      background: rgba(148, 163, 184, 0.18);
+    }
+    .sent.active {
+      background: var(--sent-bg);
+    }
+    .word {
+      border-radius: 5px;
+      padding: 1px 2px;
+    }
+    .word.active {
+      background: var(--word-bg);
+      color: var(--word-fg);
+      font-weight: 700;
+    }
+
+    @media (max-width: 680px) {
+      .doc-card { padding: 22px 18px; }
+    }
+  </style>
+</head>
+<body class="theme-cream">
+  <div class="topbar">
+    <div class="group">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="Fluovox" />
+        <span>Fluovox</span>
+      </div>
+      <button class="btn-primary" id="playBtn" disabled>▶ Lire</button>
+      <button id="stopBtn" disabled title="Arrêter">⏹</button>
+      <button id="prevBtn" disabled title="Phrase précédente">⏮</button>
+      <button id="nextBtn" disabled title="Phrase suivante">⏭</button>
+    </div>
+
+    <div class="group">
+      <div class="speed-wrap">
+        <span>🐢</span>
+        <input type="range" id="speedSlider" min="0.6" max="1.8" step="0.05" value="1.0" />
+        <strong id="speedVal" style="min-width:44px;text-align:center">1.00x</strong>
+      </div>
+      <button class="preset-chip" data-speed="0.75">0.75x</button>
+      <button class="preset-chip" data-speed="0.9">0.90x</button>
+      <button class="preset-chip" data-speed="1">1.00x</button>
+      <button class="preset-chip" data-speed="1.2">1.20x</button>
+      <button id="langBtn" title="Changer la langue">Auto · FR-QC</button>
+    </div>
+
+    <div class="group">
+      <button id="fontDownBtn" title="Texte plus petit">A−</button>
+      <button id="fontUpBtn" title="Texte plus grand">A+</button>
+      <button id="spacingBtn" title="Espacement confort lecture">↔ Confort</button>
+      <button id="themeBtn" title="Changer le thème (Crème / Clair / Sombre)">🎨 Crème</button>
+      <button id="loadNewBtn">📄 Ouvrir PDF</button>
+      <button id="settingsBtn" title="Paramètres">⚙</button>
+    </div>
+  </div>
+
+  <div class="notice-bar" id="noticeBar"></div>
+
+  <main>
+    <div class="dropzone" id="dropzone">
+      <h1>📖 Lecteur PDF &amp; Mode Lecture Calme</h1>
+      <p>
+        Glisse un fichier <strong>PDF</strong> ici, choisis un PDF de ton appareil, ou colle un texte scolaire.<br />
+        Clique sur n'importe quelle phrase pour l'écouter avec surlignage mot à mot.
+      </p>
+      <div class="drop-actions">
+        <button class="btn-primary" id="pickPdfBtn">📄 Choisir un fichier PDF</button>
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none" />
+        <button id="loadPasteBtn">📝 Lire le texte collé ci-dessous</button>
+      </div>
+      <textarea class="paste-area" id="pasteArea" placeholder="Ou colle ici un texte en français ou en anglais…"></textarea>
+    </div>
+
+    <article class="doc-card" id="docCard">
+      <div class="doc-header">
+        <div>
+          <h2 class="doc-title" id="docTitle">Document</h2>
+          <div class="doc-meta" id="docMeta">Clique sur n'importe quelle phrase pour démarrer la lecture.</div>
+        </div>
+        <button id="backDropBtn">Charger un autre document</button>
+      </div>
+      <div class="doc-body" id="docBody"></div>
+    </article>
+  </main>
+
+  <script type="module" src="./reader.js"></script>
+</body>
+</html>

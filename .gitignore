@@ -1,0 +1,14 @@
+# Personal API keys (never commit live Azure keys)
+extension/shared/local-defaults.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+
+# Python / Node caches if created locally
+__pycache__/
+*.pyc
+.venv/
+node_modules/

@@ -1,0 +1,56 @@
+# Fluovox — Bilingual AI Reading Assistant (FR-QC / EN)
+
+A modern, fluent alternative to **WordQ** built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**.
+
+## Key Features
+
+- **Fluent AI Voices (Quebec French `fr-CA` & English `en-CA` / `en-US`):**
+  - **Azure Neural TTS (Default):** Authentic Québécois voices (`Sylvie`, `Thierry`, `Antoine`, `Jean`) and crisp English voices (`Clara`, `Liam`, `Jenny`, `Ava`) with **exact millisecond word-by-word highlighting** and **500,000 free neural characters/month** on Azure's `Free F0` tier.
+  - **Built-in Local AI (Chrome WASM):** Runs **Piper VITS** neural models (`Siwis`, `UPMC`, `Tom`, `Lessac`, `HFC Female`, `Ryan`) 100% locally inside Chrome via ONNX Runtime WebAssembly — zero Python, zero local server, works offline on any OS after a one-time voice download.
+  - **System Voice Fallback:** Automatically falls back to OS voices (e.g., Apple's `Amélie (Premium)` `fr-CA` on macOS) with synchronized word tracking so reading never cuts out if Wi-Fi drops.
+- **Instant Speed Control + Per-Language Speed Memory:**
+  - Smooth slider (`0.60x`–`1.80x`) and 1-tap presets (`0.75x`, `0.90x`, `1.00x`, `1.20x`).
+  - Remembers separate speeds for **French** (default `1.00x`) and **English as a Second Language** (default `0.85x`).
+- **French-First Bilingual UI & Auto Language Detection:**
+  - Auto-detects French vs. English per selection with a 1-click manual override (`Auto / FR-QC / EN`).
+- **Smart Structure & Comprehension Tools:**
+  - Non-destructive inline sentence + word highlighting on web pages (`CSS.highlights`).
+  - Floating **Karaoke Caption Strip** + dedicated selection bridge for **Google Docs**.
+  - Integrated **PDF.js Reader** with automatic hyphen/line-wrap repair, heading detection (clean pauses after titles without periods), click-any-sentence playback, and calm themes (Crème / Clair / Sombre).
+  - Highlight sync fine-tuner (`-200 ms` to `+350 ms`) for speakers or Bluetooth headphones.
+  - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` on Mac; `Ctrl+C` / `Alt + Space` / `Alt+Shift+L` on Windows & GoogleBook).
+
+---
+
+## Install in Chrome (Mac, Windows, or GoogleBook — No Build Step)
+
+1. Clone this repository:
+   ```bash
+   git clone git@github.com:alainmic/fluovox.git
+   ```
+2. Open Chrome and go to `chrome://extensions`.
+3. Enable **Developer mode** (top right).
+4. Click **Load unpacked** and select the `fluovox/extension` folder.
+5. *(Recommended for local PDFs)* Click **Details** on Fluovox and enable **Allow access to file URLs**.
+6. Pin **Fluovox** in the Chrome toolbar.
+
+---
+
+## Configuring Azure Speech Voices (Free F0 — 500k chars/month)
+
+Either enter your Azure Speech `Key 1` and region (`canadacentral`) in **Fluovox → Paramètres**, or copy `extension/shared/local-defaults.example.json` to `extension/shared/local-defaults.json` (gitignored) before loading the extension:
+
+```json
+{
+  "azureKey": "YOUR_AZURE_SPEECH_KEY_1",
+  "azureKeyBackup": "YOUR_AZURE_SPEECH_KEY_2",
+  "azureRegion": "canadacentral"
+}
+```
+
+## Running Tests
+
+```bash
+node tests/unit_tests.mjs
+python3 tests/verify_extension.py
+```
