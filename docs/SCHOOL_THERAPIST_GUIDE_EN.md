@@ -29,6 +29,8 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 
 ![Animated demo: web reading with live word-by-word highlighting and speed control](gifs/en/01-web-reading-en.gif)
 
+> 🔊 **[Watch & listen to this demo with Azure Neural audio (`en-CA-ClaraNeural`) →](https://alainmic.github.io/fluovox/demos.html#en-web)**
+
 - **Natural Neural Prosody (`fr-CA` & `en-CA`/`en-US`):** Legacy robotic TTS voices increase listening effort and fatigue. Fluovox's neural voices (*Sylvie*, *Thierry*, *Antoine*, *Jean* in Canadian French; *Clara*, *Liam*, *Jenny*, *Ava* in English) deliver natural phrasing, punctuation pauses, and clean pauses after headings—freeing working memory for comprehension.
 - **Exact Dual Highlighting (Sentence + Millisecond Word Sync):** Synchronized visual tracking reinforces grapheme-phoneme correspondence and sustains visual focus.
 - **Per-Language Speed Memory (Built for Bilingual / ESL Students):** Students adjust speed effortlessly (`0.60x`–`1.80x` or 1-tap presets `0.75x`, `0.90x`, `1.00x`, `1.20x`). Fluovox remembers separate defaults for **French** (e.g., `1.00x`) and **English as a Second Language** (e.g., `0.85x`) while keeping the UI in the student's primary language.
@@ -38,6 +40,8 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 ### B. Writing & Phonetic Spelling Support
 
 ![Animated demo: offline phonetic predictor and visual homophone clues beside Google Docs](gifs/en/02-phonetic-writing-en.gif)
+
+> 🔊 **[Watch & listen to this demo (hear-before-picking 🔊 + sentence echo-back) →](https://alainmic.github.io/fluovox/demos.html#en-write)**
 
 - **100% Offline Phonetic Predictor (FR + EN):** Matches phonetic spellings to true orthography in under 5 milliseconds:
   - *French:* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
@@ -52,6 +56,8 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
 ## 3. Recommended Configuration Profiles
 
 ![Animated demo: built-in calm PDF reader with word-by-word highlighting and theme switching](gifs/en/03-pdf-reader-en.gif)
+
+> 🔊 **[Watch & listen to this PDF reader demo with Azure Neural audio →](https://alainmic.github.io/fluovox/demos.html#en-pdf)**
 
 *(For IT admins deploying hidden school Azure keys or offline exam mode via Google Admin Console / MDM, see [ADMIN_DEPLOYMENT_GUIDE.md](ADMIN_DEPLOYMENT_GUIDE.md).)*
 

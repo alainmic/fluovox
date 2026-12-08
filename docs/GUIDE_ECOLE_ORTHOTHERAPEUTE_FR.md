@@ -29,6 +29,8 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 
 ![Démo animée : lecture web avec surlignage synchronisé mot à mot et contrôle de vitesse](gifs/fr/01-lecture-web-fr.gif)
 
+> 🔊 **[Écouter cette démo en vidéo avec la voix neuronale québécoise (Azure fr-CA-SylvieNeural) →](https://alainmic.github.io/fluovox/demos.html#fr-web)**
+
 - **Voix neuronales fluides (accent québécois authentique) :** Contrairement aux voix robotiques qui augmentent la charge cognitive, les voix `fr-CA` (*Sylvie*, *Thierry*, *Antoine*, *Jean*) respectent l'intonation naturelle, la ponctuation et les pauses entre titres et paragraphes. L'élève consacre son énergie au *sens* plutôt qu'au décodage.
 - **Double surlignage synchronisé (phrase + mot à la milliseconde) :** Renforce la correspondance graphème-phonème et soutient le maintien attentionnel.
 - **Contrôle rapide de la vitesse + mémoire par langue :** Curseur fluide (`0,60x` à `1,80x`) et préréglages en un clic (`0,75x`, `0,90x`, `1,00x`, `1,20x`). Fluovox mémorise séparément la vitesse préférée en **français** (ex. `1,00x`) et en **anglais langue seconde** (ex. `0,85x`).
@@ -38,6 +40,8 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 ### B. Soutien à l'écriture et à l'orthographe phonétique
 
 ![Démo animée : prédicteur phonétique et indices visuels d'homophones à côté de Google Docs](gifs/fr/02-ecriture-phonetique-fr.gif)
+
+> 🔊 **[Écouter cette démo en vidéo (écoute au survol 🔊 et écho de phrase automatique) →](https://alainmic.github.io/fluovox/demos.html#fr-write)**
 
 - **Prédicteur phonétique 100 % hors-ligne (FR + EN) :** Permet à l'élève d'écrire « comme il l'entend » et de retrouver l'orthographe exacte en moins de 5 millisecondes :
   - *Français :* `farmasi` → **pharmacie**, `wazo` / `oizo` → **oiseau**, `bato` → **bateau**, `kestion` → **question**, `boku` → **beaucoup**, `ojordui` → **aujourd'hui**.
@@ -52,6 +56,8 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
 ## 3. Profils de réglages recommandés (pour l'intervenant)
 
 ![Démo animée : lecteur PDF calme avec surlignage mot à mot et changement de thèmes](gifs/fr/03-lecteur-pdf-fr.gif)
+
+> 🔊 **[Écouter cette démo PDF en vidéo avec la voix IA québécoise →](https://alainmic.github.io/fluovox/demos.html#fr-pdf)**
 
 *(Pour le déploiement centralisé des clés Azure scolaires ou du mode examen hors-ligne sur Chromebook, Mac et Windows, voir [GUIDE_DEPLOIEMENT_ADMIN_FR.md](GUIDE_DEPLOIEMENT_ADMIN_FR.md).)*
 

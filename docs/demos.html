@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluovox — Démonstrations vidéo avec voix IA / Video Demos with Azure Neural Audio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.6;
+      padding: 32px 20px 64px;
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    header {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      margin-bottom: 24px;
+    }
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .back-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .lang-tabs {
+      display: inline-flex;
+      background: #eef2ff;
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .lang-tab {
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      color: #1e3a8a;
+    }
+    .lang-tab:hover, .lang-tab.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    h1 { margin: 4px 0 8px; color: #1e3a8a; font-size: 28px; }
+    .subtitle { margin: 0; color: #475569; font-size: 15.5px; }
+    .note-pill {
+      display: inline-block;
+      margin-top: 12px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    section.lang-section {
+      margin-top: 32px;
+    }
+    section.lang-section h2 {
+      font-size: 22px;
+      color: #0f172a;
+      margin: 0 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .demo-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 22px 24px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+      scroll-margin-top: 20px;
+    }
+    .demo-card:target {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16), 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .demo-card h3 {
+      margin: 0;
+      font-size: 18.5px;
+      color: #1e3a8a;
+    }
+    .voice-badge {
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+    .demo-card p {
+      margin: 0 0 14px;
+      color: #475569;
+      font-size: 14.5px;
+    }
+    video {
+      width: 100%;
+      max-width: 900px;
+      display: block;
+      margin: 0 auto;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #0f172a;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    footer {
+      margin-top: 36px;
+      text-align: center;
+      font-size: 13px;
+      color: #64748b;
+    }
+    footer a { color: #2563eb; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="top-nav">
+        <a class="back-link" href="./index.html">← Retour à Fluovox / Back to Fluovox</a>
+        <div class="lang-tabs">
+          <a class="lang-tab active" href="#demos-fr">⚜️ Français (Québec)</a>
+          <a class="lang-tab" href="#demos-en">🌐 English (Canada)</a>
+          <a class="lang-tab" href="https://github.com/alainmic/fluovox">GitHub</a>
+        </div>
+      </div>
+      <h1>🔊 Démonstrations vidéo avec voix IA / Video Demos with Audio</h1>
+      <p class="subtitle">
+        Écoutez la qualité réelle des voix neuronales québécoises (<code>fr-CA-SylvieNeural</code>) et anglaises (<code>en-CA-ClaraNeural</code>) synchronisées à la milliseconde avec Fluovox.<br />
+        <em>Listen to authentic Azure Neural voices synchronized to the exact millisecond with Fluovox's word highlighting and phonetic writing assist.</em>
+      </p>
+      <span class="note-pill">🎧 Activez le son · Turn on audio to hear the neural voice quality</span>
+    </header>
+
+    <section class="lang-section" id="demos-fr">
+      <h2>⚜️ Démonstrations en français québécois (fr-CA)</h2>
+
+      <article class="demo-card" id="fr-web">
+        <div class="card-head">
+          <h3>1. Lecture web, surlignage mot à mot exact et changement de vitesse</h3>
+          <span class="voice-badge">🔊 Azure · fr-CA-SylvieNeural (1,00x → 0,90x)</span>
+        </div>
+        <p>Sélection d'un passage sur une page web, déclenchement en un clic, surlignage synchronisé dans l'article et le bandeau karaoké, puis ralentissement fluide en direct à 0,90x.</p>
+        <video controls preload="metadata" poster="./screenshots/fr/01-lecture-web-fr.png">
+          <source src="./demos/01-lecture-web-fr.mp4" type="video/mp4" />
+        </video>
+      </article>
+
+      <article class="demo-card" id="fr-write">
+        <div class="card-head">
+          <h3>2. Écriture phonétique, écoute avant sélection (🔊) et écho de phrase</h3>
+          <span class="voice-badge">🔊 Azure · fr-CA-SylvieNeural + Prédicteur hors-ligne</span>
+        </div>
+        <p>Saisie phonétique (« farmasi » → <strong>pharmacie</strong>), discrimination visuelle des homophones (« ver » → <strong>verre 🥛</strong>), pré-écoute audio de chaque suggestion et relecture automatique de la phrase complète à la ponctuation.</p>
+        <video controls preload="metadata" poster="./screenshots/fr/02-ecriture-phonetique-fr.png">
+          <source src="./demos/02-ecriture-phonetique-fr.mp4" type="video/mp4" />
+        </video>
+      </article>
+
+      <article class="demo-card" id="fr-pdf">
+        <div class="card-head">
+          <h3>3. Lecteur PDF calme intégré, synchronisation mot à mot et thèmes doux</h3>
+          <span class="voice-badge">🔊 Azure · fr-CA-SylvieNeural + PDF.js intégré</span>
+        </div>
+        <p>Lecture fluide d'un document PDF scolaire en thème <em>Crème</em> avec pause naturelle entre paragraphes, agrandissement du texte (<code>A+</code>) et passage au thème <em>Sombre</em> sans interrompre le repère visuel.</p>
+        <video controls preload="metadata" poster="./screenshots/fr/03-lecteur-pdf-fr.png">
+          <source src="./demos/03-lecteur-pdf-fr.mp4" type="video/mp4" />
+        </video>
+      </article>
+    </section>
+
+    <section class="lang-section" id="demos-en">
+      <h2>🌐 English Demos (Canadian Neural Voice — en-CA)</h2>
+
+      <article class="demo-card" id="en-web">
+        <div class="card-head">
+          <h3>1. Live Web Reading, Exact Word-by-Word Highlighting &amp; ESL Speed Control</h3>
+          <span class="voice-badge">🔊 Azure · en-CA-ClaraNeural (0.85x → 1.00x)</span>
+        </div>
+        <p>Highlighting a passage on a webpage, 1-click playback with synchronized article + karaoke highlighting, starting at Fluovox's ESL-friendly 0.85x speed and switching smoothly to 1.00x.</p>
+        <video controls preload="metadata" poster="./screenshots/en/01-web-reading-en.png">
+          <source src="./demos/01-web-reading-en.mp4" type="video/mp4" />
+        </video>
+      </article>
+
+      <article class="demo-card" id="en-write">
+        <div class="card-head">
+          <h3>2. Offline Phonetic Writing, Hear-Before-Picking (🔊) &amp; Sentence Echo-Back</h3>
+          <span class="voice-badge">🔊 Azure · en-CA-ClaraNeural + Offline Predictor</span>
+        </div>
+        <p>Phonetic spelling rescue (“bikoz” → <strong>because</strong>), visual homophone clues (“their” 👥 / “there” 📍 / “they're” 💬), audio preview before clicking, and automatic sentence echo-back when typing a period.</p>
+        <video controls preload="metadata" poster="./screenshots/en/02-phonetic-writing-en.png">
+          <source src="./demos/02-phonetic-writing-en.mp4" type="video/mp4" />
+        </video>
+      </article>
+
+      <article class="demo-card" id="en-pdf">
+        <div class="card-head">
+          <h3>3. Built-in Distraction-Free PDF Reader &amp; Calm Theme Switching</h3>
+          <span class="voice-badge">🔊 Azure · en-CA-ClaraNeural + Built-in PDF.js</span>
+        </div>
+        <p>Smooth word-by-word read-aloud of a school PDF in the calm <em>Cream</em> theme, followed by instant font enlarging (<code>A+</code>) and switching to <em>Dark</em> theme while reading continues seamlessly.</p>
+        <video controls preload="metadata" poster="./screenshots/en/03-pdf-reader-en.png">
+          <source src="./demos/03-pdf-reader-en.mp4" type="video/mp4" />
+        </video>
+      </article>
+    </section>
+
+    <footer>
+      Fluovox · 100% Free &amp; Open-Source under GNU GPL v3.0 ·
+      <a href="./index.html">Accueil / Home</a> ·
+      <a href="./privacy.html">Confidentialité / Privacy</a> ·
+      <a href="https://github.com/alainmic/fluovox">GitHub</a>
+    </footer>
+  </main>
+</body>
+</html>
