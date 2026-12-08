@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Fluovox — Bilingual AI Reader & Writing Assist (FR / EN)"
+  },
+  "extDescription": {
+    "message": "Fluent AI read-aloud (FR-CA / EN), word-by-word highlighting, speed control, PDF reader, and offline phonetic word prediction."
+  },
+  "cmdReadSelection": {
+    "message": "Read selected text aloud"
+  },
+  "cmdTogglePause": {
+    "message": "Pause or resume reading"
+  },
+  "cmdStopReading": {
+    "message": "Stop reading"
+  }
+}

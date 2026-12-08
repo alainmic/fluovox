@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Fluovox — Lecteur vocal IA & aide à l'écriture (FR / EN)"
+  },
+  "extDescription": {
+    "message": "Lecture vocale IA fluide (FR-QC / EN), surlignage mot à mot, vitesse réglable, lecteur PDF et prédicteur phonétique hors-ligne."
+  },
+  "cmdReadSelection": {
+    "message": "Lire le texte sélectionné"
+  },
+  "cmdTogglePause": {
+    "message": "Mettre en pause ou reprendre la lecture"
+  },
+  "cmdStopReading": {
+    "message": "Arrêter la lecture"
+  }
+}

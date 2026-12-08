@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluovox — Politique de confidentialité / Privacy Policy</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.65;
+      padding: 36px 20px 72px;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 36px 40px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    h1 { margin-top: 0; color: #1e3a8a; font-size: 26px; }
+    h2 { color: #1e3a8a; font-size: 19px; margin-top: 28px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    h3 { font-size: 15.5px; margin-top: 18px; color: #334155; }
+    .meta { color: #64748b; font-size: 13.5px; margin-bottom: 24px; }
+    .lang-nav { display: flex; gap: 10px; margin-bottom: 24px; }
+    .lang-nav a {
+      text-decoration: none;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+    }
+    .box {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    hr { border: none; border-top: 2px solid #e2e8f0; margin: 38px 0; }
+    @media (max-width: 600px) { main { padding: 24px 20px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fluovox — Politique de confidentialité / Privacy Policy</h1>
+    <p class="meta">Dernière mise à jour / Last updated: 2026-12-08</p>
+    <div class="lang-nav">
+      <a href="#fr">Français</a>
+      <a href="#en">English</a>
+    </div>
+
+    <section id="fr">
+      <h2>Politique de confidentialité (Français)</h2>
+      <div class="box">
+        <strong>En bref :</strong> Fluovox ne crée aucun compte utilisateur, ne collecte aucune donnée personnelle, n'affiche aucune publicité, ne fait aucun suivi analytique et ne conserve jamais les textes lus ou écrits par l'utilisateur.
+      </div>
+
+      <h3>1. Données traitées localement sur votre appareil</h3>
+      <ul>
+        <li><strong>Préférences :</strong> Vos réglages (vitesse de lecture, choix de voix, thème du lecteur, clé API optionnelle) sont stockés uniquement dans le stockage local de Chrome (<code>chrome.storage.local</code>) sur votre appareil.</li>
+        <li><strong>Prédicteur phonétique hors-ligne :</strong> Le dictionnaire scolaire (français et anglais) et la détection des homophones s'exécutent à 100 % localement dans votre navigateur. Aucune frappe au clavier n'est envoyée sur Internet.</li>
+        <li><strong>Mode IA Locale (Chrome) et Voix système :</strong> Les modèles vocaux hors-ligne téléchargés sont mis en cache localement dans Chrome. Une fois téléchargés, la synthèse vocale ne transmet aucune donnée sur le réseau.</li>
+      </ul>
+
+      <h3>2. Connexions réseau optionnelles</h3>
+      <ul>
+        <li><strong>Microsoft Azure Speech (uniquement si configuré par l'utilisateur) :</strong> Si vous choisissez le moteur Azure Neural TTS avec votre propre clé API, seule la phrase sélectionnée est transmise de façon chiffrée (HTTPS/WSS) à votre ressource Microsoft Azure (ex. région <em>Canada Central</em>) afin de générer l'audio et les repères de surlignage mot à mot. Fluovox n'exploite aucun serveur intermédiaire et ne stocke aucun texte.</li>
+        <li><strong>Téléchargement des modèles vocaux hors-ligne (Hugging Face) :</strong> Si vous activez le moteur IA Locale intégré, l'extension télécharge une seule fois les fichiers publics du modèle vocal depuis Hugging Face dans le cache local de Chrome.</li>
+      </ul>
+
+      <h3>3. Presse-papiers et contenu des pages</h3>
+      <p>Fluovox n'accède au texte sélectionné sur une page ou au presse-papiers <strong>uniquement lorsque l'utilisateur clique explicitement sur « Lire » ou déclenche un raccourci clavier</strong> (par exemple pour extraire une sélection dans Google Docs). Aucune lecture en arrière-plan n'est effectuée.</p>
+
+      <h3>4. Vente ou partage de données</h3>
+      <p>Fluovox ne vend, ne loue et ne partage aucune donnée utilisateur avec des tiers à des fins publicitaires, de profilage ou d'entraînement d'IA.</p>
+
+      <h3>5. Contact</h3>
+      <p>Pour toute question relative à la confidentialité, contactez le développeur via la page d'assistance indiquée sur la fiche Chrome Web Store de Fluovox.</p>
+    </section>
+
+    <hr />
+
+    <section id="en">
+      <h2>Privacy Policy (English)</h2>
+      <div class="box">
+        <strong>Summary:</strong> Fluovox requires no user accounts, collects zero personal data, shows zero ads, uses zero analytics/telemetry, and never stores texts read or written by the user.
+      </div>
+
+      <h3>1. Data Processed Locally on Your Device</h3>
+      <ul>
+        <li><strong>Preferences:</strong> Your settings (reading speeds, selected voices, reader theme, and optional API key) are stored exclusively in Chrome's local storage (<code>chrome.storage.local</code>) on your device.</li>
+        <li><strong>Offline Phonetic Predictor:</strong> The French/English school lexicon and homophone helper run 100% locally inside your browser. Keystrokes are never transmitted over the internet.</li>
+        <li><strong>In-Browser Local AI &amp; System Voices:</strong> Cached offline neural voice models and OS voices synthesize audio locally with zero network transmission of your text.</li>
+      </ul>
+
+      <h3>2. Optional Network Requests</h3>
+      <ul>
+        <li><strong>Microsoft Azure Speech (only when configured by the user):</strong> If you choose the Azure Neural TTS engine with your own Azure Speech key, only the active selected sentence is sent over encrypted HTTPS/WSS directly to your configured Microsoft Azure region (e.g., <em>Canada Central</em>) to return speech audio and word timestamps. Fluovox operates no intermediary servers and stores no text.</li>
+        <li><strong>Offline Voice Model Downloads (Hugging Face):</strong> If you enable the built-in Local AI engine, Fluovox downloads the public voice model files once from Hugging Face into Chrome's local cache.</li>
+      </ul>
+
+      <h3>3. Clipboard &amp; Page Content Access</h3>
+      <p>Fluovox reads selected text or clipboard content <strong>strictly when triggered by a direct user action</strong> (clicking "Listen", clicking "Read clipboard", or pressing the reading shortcut, including to extract selected text from Google Docs). It never monitors or reads clipboard data in the background.</p>
+
+      <h3>4. Data Selling &amp; Third-Party Sharing</h3>
+      <p>Fluovox does not sell, transfer, or use user data for advertising, profiling, creditworthiness, or AI training, in full compliance with the Chrome Web Store User Data Policy (Limited Use).</p>
+
+      <h3>5. Contact</h3>
+      <p>For privacy questions, please contact the developer via the support contact listed on the Fluovox Chrome Web Store page.</p>
+    </section>
+  </main>
+</body>
+</html>

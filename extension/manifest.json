@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Fluovox — Lecteur vocal intelligent (FR-QC / EN)",
+  "default_locale": "fr",
+  "name": "__MSG_extName__",
   "short_name": "Fluovox",
   "version": "1.0.0",
-  "description": "Lecteur vocal IA fluide avec accent québécois (fr-CA) et anglais (EN), contrôle rapide de la vitesse, surlignage mot à mot, Google Docs et PDF.",
+  "description": "__MSG_extDescription__",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -44,13 +45,16 @@
   "host_permissions": [
     "https://*.tts.speech.microsoft.com/*",
     "https://*.api.cognitive.microsoft.com/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*"
+  ],
+  "optional_host_permissions": [
     "<all_urls>"
   ],
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": ["http://*/*", "https://*/*"],
       "js": [
         "content/gdocs-bridge.js",
         "content/floating-bar.js",
@@ -66,32 +70,29 @@
         "default": "Alt+Shift+L",
         "mac": "Alt+Shift+L"
       },
-      "description": "Lire le texte sélectionné"
+      "description": "__MSG_cmdReadSelection__"
     },
     "toggle-pause": {
       "suggested_key": {
         "default": "Alt+Shift+P",
         "mac": "Alt+Shift+P"
       },
-      "description": "Mettre en pause ou reprendre la lecture"
+      "description": "__MSG_cmdTogglePause__"
     },
     "stop-reading": {
       "suggested_key": {
         "default": "Alt+Shift+S",
         "mac": "Alt+Shift+S"
       },
-      "description": "Arrêter la lecture"
+      "description": "__MSG_cmdStopReading__"
     }
   },
   "web_accessible_resources": [
     {
       "resources": [
-        "icons/*",
-        "reader/*",
-        "vendor/pdfjs/*",
-        "vendor/piper/*"
+        "icons/*"
       ],
-      "matches": ["<all_urls>"]
+      "matches": ["http://*/*", "https://*/*"]
     }
   ]
 }

@@ -76,10 +76,34 @@ check((EXT / "vendor/piper/ort-wasm-simd.wasm").stat().st_size > 1_000_000, "ONN
 check((EXT / "vendor/piper/piper_phonemize.wasm").stat().st_size > 100_000, "Piper phonemize WASM vendored")
 check((EXT / "vendor/piper/piper_phonemize.data").stat().st_size > 1_000_000, "Piper eSpeak data vendored")
 
-print("\n5. Verifying secrets hygiene (no hardcoded keys in config.js)...")
+print("\n5. Verifying Chrome Web Store compliance & secrets hygiene...")
+# Check _locales messages & strict 132-char CWS description limit
+default_locale = manifest.get("default_locale")
+check(default_locale in ("fr", "en"), f"default_locale declared ({default_locale})")
+for loc in ("fr", "en"):
+    loc_file = EXT / f"_locales/{loc}/messages.json"
+    check(loc_file.is_file(), f"Locale file _locales/{loc}/messages.json exists")
+    if loc_file.is_file():
+        msgs = json.loads(loc_file.read_text(encoding="utf-8"))
+        desc = msgs.get("extDescription", {}).get("message", "")
+        name = msgs.get("extName", {}).get("message", "")
+        check(10 <= len(desc) <= 132, f"Locale '{loc}' extDescription length {len(desc)} <= 132 chars (CWS limit)")
+        check(3 <= len(name) <= 75, f"Locale '{loc}' extName length {len(name)} <= 75 chars (CWS limit)")
+
+# Check minimal host_permissions (no localhost leftover, no required <all_urls>)
+host_perms = manifest.get("host_permissions", [])
+check(not any("127.0.0.1" in h or "localhost" in h for h in host_perms), "No unused localhost host_permissions")
+check("<all_urls>" not in host_perms, "No required <all_urls> in host_permissions (moved to optional)")
+
+# Check web_accessible_resources doesn't expose vendor SDKs to external sites
+war_resources = [r for entry in manifest.get("web_accessible_resources", []) for r in entry.get("resources", [])]
+check(not any("vendor/" in r for r in war_resources), "vendor/* not exposed via web_accessible_resources")
+
+# Secrets hygiene
 config_src = (EXT / "shared/config.js").read_text(encoding="utf-8")
 check("azureKey: ''" in config_src, "No hardcoded Azure key in config.js")
 check((ROOT / ".gitignore").is_file() and "local-defaults.json" in (ROOT / ".gitignore").read_text(encoding="utf-8"), "local-defaults.json is gitignored")
+check((ROOT / "docs/privacy.html").is_file(), "Bilingual Privacy Policy docs/privacy.html exists")
 
 print(f"\nCompleted {checks} verification checks with {len(errors)} error(s).")
 sys.exit(1 if errors else 0)

@@ -1,6 +1,9 @@
 # Personal API keys (never commit live Azure keys)
 extension/shared/local-defaults.json
 
+# Built Chrome Web Store release bundles
+dist/
+
 # OS & editor junk
 .DS_Store
 Thumbs.db
