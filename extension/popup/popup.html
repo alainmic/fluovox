@@ -103,7 +103,7 @@
       inset: 0;
       background: #cbd5e1;
       border-radius: 999px;
-      transition: background 0.16s;
+      opacity: 0;
     }
     .slider::before {
       content: "";
@@ -115,6 +115,12 @@
       background: #ffffff;
       border-radius: 50%;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+    .toggle-row.ready .slider {
+      opacity: 1;
+      transition: background 0.16s;
+    }
+    .toggle-row.ready .slider::before {
       transition: transform 0.16s;
     }
     .switch input:checked + .slider { background: #2563eb; }
@@ -159,7 +165,7 @@
     <label class="toggle-row" id="writingToggleRow" for="writingAssistToggle">
       <span class="toggle-label" id="writingToggleLabel">✍️ Aide à l'écriture (champs web)</span>
       <span class="switch">
-        <input type="checkbox" id="writingAssistToggle" checked />
+        <input type="checkbox" id="writingAssistToggle" />
         <span class="slider"></span>
       </span>
     </label>

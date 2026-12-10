@@ -70,6 +70,8 @@ async function init() {
       ? '🏫 Writing helper (Exam lock)'
       : "🏫 Aide à l'écriture (verrou examen)";
   }
+  // Reveal switch and enable smooth slide transition only after initial saved state is painted
+  requestAnimationFrame(() => writingToggleRow.classList.add('ready'));
 
   // Highlight "Open this PDF" if current tab looks like a PDF
   if (activeTab?.url && (/\.pdf(\?|#|$)/i.test(activeTab.url) || activeTab.url.includes('pdf'))) {
