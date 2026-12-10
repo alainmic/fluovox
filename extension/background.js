@@ -568,6 +568,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
         }
 
+        case 'LISEUR_SET_WRITING_ASSIST': {
+          const settings = await saveSettings({ enableWritingAssist: Boolean(msg.enabled) });
+          const tabs = await chrome.tabs.query({});
+          for (const tab of tabs) {
+            if (tab.id != null) {
+              chrome.tabs.sendMessage(tab.id, { type: 'LISEUR_SETTINGS_SYNC', settings }).catch(() => {});
+            }
+          }
+          sendResponse({ ok: true, settings });
+          break;
+        }
+
         case 'LISEUR_SETTINGS_UPDATED': {
           const settings = await loadSettings();
           if (state.status === 'idle') {

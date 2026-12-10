@@ -73,6 +73,22 @@
         font-weight: 700;
         color: #1e40af;
       }
+      .head-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .disable-btn {
+        border: 1px solid #bfdbfe;
+        background: #ffffff;
+        color: #475569;
+        cursor: pointer;
+        font-size: 10.5px;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 2px 7px;
+      }
+      .disable-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
       .close-btn {
         border: none;
         background: transparent;
@@ -133,7 +149,10 @@
     <div class="card hidden" id="card">
       <div class="head">
         <span id="headLabel">Fluovox · Prédiction FR-QC</span>
-        <button class="close-btn" id="closeBtn" title="Fermer (Échap)">✕</button>
+        <div class="head-actions">
+          <button class="disable-btn" id="disableBtn" title="Désactiver dans les champs web (réactivable dans le menu Fluovox)">Désactiver</button>
+          <button class="close-btn" id="closeBtn" title="Fermer (Échap)">✕</button>
+        </div>
       </div>
       <div class="list" id="list"></div>
     </div>
@@ -144,11 +163,19 @@
   const cardEl = shadow.getElementById('card');
   const headLabel = shadow.getElementById('headLabel');
   const listEl = shadow.getElementById('list');
+  const disableBtn = shadow.getElementById('disableBtn');
   const closeBtn = shadow.getElementById('closeBtn');
 
   // Keep focus in the user's text input when clicking prediction rows
   shadow.addEventListener('mousedown', (e) => e.preventDefault());
   closeBtn.addEventListener('click', hidePopup);
+  disableBtn.addEventListener('click', () => {
+    settings.enableWritingAssist = false;
+    hidePopup();
+    if (chrome?.runtime?.id) {
+      chrome.runtime.sendMessage({ type: 'LISEUR_SET_WRITING_ASSIST', enabled: false }).catch(() => {});
+    }
+  });
 
   function isSupportedInput(node) {
     if (!node || node.disabled || node.readOnly) return false;
@@ -225,6 +252,10 @@
     }
 
     headLabel.textContent = `Fluovox · ${currentLang === 'en' ? 'EN (ESL)' : 'FR-QC'}`;
+    disableBtn.textContent = settings.uiLanguage === 'en' ? 'Turn off' : 'Désactiver';
+    disableBtn.title = settings.uiLanguage === 'en'
+      ? 'Disable in web text fields (re-enable anytime in the Fluovox menu)'
+      : 'Désactiver dans les champs web (réactivable dans le menu Fluovox)';
     listEl.innerHTML = '';
 
     predictions.forEach((item, idx) => {

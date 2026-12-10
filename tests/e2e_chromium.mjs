@@ -261,12 +261,35 @@ try {
   await readerPage.click('#fontUpBtn');
   console.log(`  ✓ 6. Real binary PDF upload parsed by PDF.js (${pdfSents.length} sentences) + theme/font controls verified`);
 
-  // 7. Popup page
+  // 7. Popup page + quick inline writing helper toggle (syncs live to open web tabs)
   const popupPage = await context.newPage();
   monitor(popupPage, 'popup');
   await popupPage.goto(`chrome-extension://${extId}/popup/popup.html`, { waitUntil: 'networkidle' });
   assert.ok((await popupPage.textContent('body')).includes('Fluovox'));
-  console.log('  ✓ 7. Toolbar Popup loaded cleanly');
+  assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
+  await popupPage.click('#writingToggleRow');
+  await popupPage.waitForTimeout(200);
+  assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
+  await popupPage.reload({ waitUntil: 'networkidle' });
+  assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
+
+  // Confirm inline writing popup stays hidden on the already-open webpage tab
+  await webPage.bringToFront();
+  await webPage.fill('#editorFr', '');
+  await webPage.type('#editorFr', 'farmasi', { delay: 10 });
+  await webPage.waitForTimeout(220);
+  const popupHiddenWhileOff = await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-writing-root')?.shadowRoot;
+    return sr?.getElementById('card')?.classList.contains('hidden');
+  });
+  assert.equal(popupHiddenWhileOff, true, 'Inline writing helper should stay hidden when toggled OFF in popup');
+
+  // Re-enable from popup cleanly
+  await popupPage.bringToFront();
+  await popupPage.click('#writingToggleRow');
+  await popupPage.waitForTimeout(150);
+  assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
+  console.log('  ✓ 7. Toolbar Popup + instant inline writing helper ON/OFF toggle verified');
 
   // 8. Offscreen Document MV3 CSP + Vendored SDKs
   const offPage = await context.newPage();
