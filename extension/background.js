@@ -243,9 +243,19 @@ async function updateSpeed(newSpeed) {
   broadcastState(false);
 }
 
+async function broadcastSettings(settings) {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (tab.id != null) {
+      chrome.tabs.sendMessage(tab.id, { type: 'LISEUR_SETTINGS_SYNC', settings }).catch(() => {});
+    }
+  }
+}
+
 async function updateLanguageMode(newMode) {
   const settings = await saveSettings({ languageMode: newMode });
   state.languageMode = newMode;
+  broadcastSettings(settings).catch(() => {});
 
   if (state.sentences.length > 0 && (state.status === 'playing' || state.status === 'paused' || state.status === 'loading')) {
     const fullText = state.sentences.map((s) => s.text).join(' ');
@@ -565,6 +575,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'LISEUR_CLEAR_LOCAL': {
           const res = await sendToOffscreen({ type: 'OFFSCREEN_CLEAR_LOCAL' });
           sendResponse(res);
+          break;
+        }
+
+        case 'LISEUR_SET_BAR_MINIMIZED': {
+          const settings = await saveSettings({ barMinimized: Boolean(msg.minimized) });
+          const tabs = await chrome.tabs.query({});
+          for (const tab of tabs) {
+            if (tab.id != null) {
+              chrome.tabs.sendMessage(tab.id, { type: 'LISEUR_SETTINGS_SYNC', settings }).catch(() => {});
+            }
+          }
+          sendResponse({ ok: true, settings });
           break;
         }
 

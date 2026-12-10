@@ -161,7 +161,48 @@ try {
   assert.ok(barChecks.afterLang.includes('FR-QC'));
   assert.equal(barChecks.fabShown, true);
   assert.equal(barChecks.barRestored, true);
-  console.log(`  ✓ 2. Floating bar controls verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed}, minimize/restore ok)`);
+
+  // Verify collapsed floating bar state persists across page reload!
+  await webPage.evaluate(() => {
+    document.getElementById('fluovox-root').shadowRoot.getElementById('minBtn').click();
+  });
+  await webPage.waitForFunction(async () => {
+    const sr = document.getElementById('fluovox-root')?.shadowRoot;
+    return sr?.getElementById('bar')?.classList.contains('hidden');
+  }, { timeout: 5000 });
+  // Wait until background confirms barMinimized is persisted before reloading
+  await sw.evaluate(async () => {
+    for (let i = 0; i < 40; i++) {
+      const res = await chrome.storage.local.get('liseurSettings');
+      if (res?.liseurSettings?.barMinimized === true) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  });
+  await webPage.reload({ waitUntil: 'networkidle' });
+  await webPage.waitForSelector('#fluovox-root', { state: 'attached', timeout: 8000 });
+  await webPage.waitForFunction(() => {
+    const sr = document.getElementById('fluovox-root')?.shadowRoot;
+    return sr && !sr.getElementById('dock').classList.contains('hidden');
+  }, { timeout: 5000 });
+  const stayedCollapsed = await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-root').shadowRoot;
+    return sr.getElementById('bar').classList.contains('hidden') && !sr.getElementById('miniFab').classList.contains('hidden');
+  });
+  assert.equal(stayedCollapsed, true, 'Floating bar should stay collapsed after reload');
+  // Restore expanded state for remaining tests
+  await webPage.evaluate(() => {
+    document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab').click();
+  });
+  await sw.evaluate(async () => {
+    for (let i = 0; i < 40; i++) {
+      const res = await chrome.storage.local.get('liseurSettings');
+      if (res?.liseurSettings?.barMinimized === false) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  });
+  console.log(`  ✓ 2. Floating bar controls & collapsed-state reload persistence verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed})`);
 
   // Reset language mode back to 'auto' via clicks & verify GoogleBook/Android empty-e.code shortcuts
   const shortcutChecks = await webPage.evaluate(async () => {

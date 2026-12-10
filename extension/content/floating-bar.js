@@ -561,7 +561,7 @@
       <button id="selReaderBtn" title="Mode Lecture">📖</button>
     </div>
 
-    <div class="dock" id="dock">
+    <div class="dock hidden" id="dock">
       <div class="toast hidden" id="toast"></div>
 
       <div class="karaoke hidden" id="karaoke">
@@ -915,14 +915,21 @@
     sendMsg({ type: 'LISEUR_OPEN_OPTIONS' });
   });
 
-  el.minBtn.addEventListener('click', () => {
-    isMinimized = true;
+  function setMinimized(next, persist = true) {
+    isMinimized = Boolean(next);
+    settings.barMinimized = isMinimized;
     renderUI();
+    if (persist) {
+      sendMsg({ type: 'LISEUR_SET_BAR_MINIMIZED', minimized: isMinimized });
+    }
+  }
+
+  el.minBtn.addEventListener('click', () => {
+    setMinimized(true);
   });
 
   el.miniFab.addEventListener('click', () => {
-    isMinimized = false;
-    renderUI();
+    setMinimized(false);
   });
 
   el.selReadBtn.addEventListener('click', triggerReadSelection);
@@ -1127,11 +1134,13 @@
       }
     } else if (msg.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
       settings = { ...settings, ...msg.settings };
+      if (typeof settings.barMinimized === 'boolean') {
+        isMinimized = settings.barMinimized;
+      }
       renderUI();
     } else if (msg.type === 'LISEUR_TOGGLE_BAR') {
-      isMinimized = !isMinimized;
       settings.showFloatingBar = true;
-      renderUI();
+      setMinimized(!isMinimized);
     }
   });
 
@@ -1142,11 +1151,34 @@
     host.remove();
   };
 
-  // Initial sync
+  // Fast local hydrate (<1ms) so collapsed state & position render immediately with zero flash
+  if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {
+    chrome.storage.local.get('liseurSettings', (res) => {
+      const local = res?.liseurSettings;
+      if (local && typeof local === 'object') {
+        settings = { ...settings, ...local };
+        if (typeof local.barMinimized === 'boolean') {
+          isMinimized = local.barMinimized;
+        }
+        if (local.barPosition) {
+          el.dock.style.right = `${local.barPosition.right ?? 24}px`;
+          el.dock.style.bottom = `${local.barPosition.bottom ?? 24}px`;
+        }
+      }
+      renderUI();
+    });
+  } else {
+    renderUI();
+  }
+
+  // Initial sync with background service worker (live playback state & managed policies)
   sendMsg({ type: 'LISEUR_GET_STATE' }, (resp) => {
     if (chrome.runtime.lastError || !resp?.ok) return;
     if (resp.settings) {
       settings = { ...settings, ...resp.settings };
+      if (typeof settings.barMinimized === 'boolean') {
+        isMinimized = settings.barMinimized;
+      }
       if (settings.barPosition) {
         el.dock.style.right = `${settings.barPosition.right ?? 24}px`;
         el.dock.style.bottom = `${settings.barPosition.bottom ?? 24}px`;

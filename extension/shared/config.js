@@ -173,6 +173,7 @@ export const DEFAULT_SETTINGS = {
   showSelectionBubble: true,
   showKaraokeStrip: true,
   inlineHighlight: true,
+  barMinimized: false,
   barPosition: { right: 24, bottom: 24 },
   readerTheme: 'cream', // 'light' | 'cream' | 'dark'
   readerFont: 'lexend', // 'lexend' | 'system' | 'mono'
@@ -291,11 +292,24 @@ async function fetchLocalDefaults() {
   return localDefaultsPromise;
 }
 
+let managedPolicyPromise = null;
+let managedListenerAttached = false;
+
 export async function loadManagedPolicy() {
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.managed) {
-      const policy = await chrome.storage.managed.get(null);
-      return policy && typeof policy === 'object' ? policy : {};
+      if (!managedListenerAttached && chrome.storage?.onChanged?.addListener) {
+        managedListenerAttached = true;
+        chrome.storage.onChanged.addListener((_changes, area) => {
+          if (area === 'managed') managedPolicyPromise = null;
+        });
+      }
+      if (!managedPolicyPromise) {
+        managedPolicyPromise = Promise.resolve(chrome.storage.managed.get(null))
+          .then((policy) => (policy && typeof policy === 'object' ? policy : {}))
+          .catch(() => ({}));
+      }
+      return await managedPolicyPromise;
     }
   } catch {
     // Unmanaged device or unsupported context
@@ -390,27 +404,34 @@ export async function loadSettings() {
   }
 }
 
-export async function saveSettings(patch) {
-  const current = await loadSettings();
-  const cleanCurrent = { ...current };
-  delete cleanCurrent._managed;
-  const cleanPatch = { ...patch };
-  delete cleanPatch._managed;
+let saveQueue = Promise.resolve();
 
-  // Never overwrite a locked school Azure key into local storage
-  if (current._managed?.lockAzureConfig) {
-    delete cleanPatch.azureKey;
-    delete cleanPatch.azureKeyBackup;
-    delete cleanPatch.azureRegion;
-  }
-  if (cleanPatch.uiLanguage) cleanPatch._userSetUiLanguage = true;
-  if (cleanPatch.engine) cleanPatch._userSetEngine = true;
-  if (cleanPatch.speedFr !== undefined) cleanPatch._userSetSpeedFr = true;
-  if (cleanPatch.speedEn !== undefined) cleanPatch._userSetSpeedEn = true;
-  if (cleanPatch.azureVoiceFr) cleanPatch._userSetVoiceFr = true;
-  if (cleanPatch.azureVoiceEn) cleanPatch._userSetVoiceEn = true;
+export function saveSettings(patch) {
+  const run = async () => {
+    const current = await loadSettings();
+    const cleanCurrent = { ...current };
+    delete cleanCurrent._managed;
+    const cleanPatch = { ...patch };
+    delete cleanPatch._managed;
 
-  const next = { ...cleanCurrent, ...cleanPatch };
-  await chrome.storage.local.set({ liseurSettings: next });
-  return await loadSettings();
+    // Never overwrite a locked school Azure key into local storage
+    if (current._managed?.lockAzureConfig) {
+      delete cleanPatch.azureKey;
+      delete cleanPatch.azureKeyBackup;
+      delete cleanPatch.azureRegion;
+    }
+    if (cleanPatch.uiLanguage) cleanPatch._userSetUiLanguage = true;
+    if (cleanPatch.engine) cleanPatch._userSetEngine = true;
+    if (cleanPatch.speedFr !== undefined) cleanPatch._userSetSpeedFr = true;
+    if (cleanPatch.speedEn !== undefined) cleanPatch._userSetSpeedEn = true;
+    if (cleanPatch.azureVoiceFr) cleanPatch._userSetVoiceFr = true;
+    if (cleanPatch.azureVoiceEn) cleanPatch._userSetVoiceEn = true;
+
+    const next = { ...cleanCurrent, ...cleanPatch };
+    await chrome.storage.local.set({ liseurSettings: next });
+    return await loadSettings();
+  };
+  const pending = saveQueue.then(run, run);
+  saveQueue = pending.catch(() => {});
+  return pending;
 }
