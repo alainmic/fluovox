@@ -349,11 +349,24 @@ try {
   await popupPage.goto(`chrome-extension://${extId}/popup/popup.html`, { waitUntil: 'networkidle' });
   assert.ok((await popupPage.textContent('body')).includes('Fluovox'));
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
+  // Confirm zero switch animation on popup open (no .animate class until user clicks)
+  const noOpenAnimOn = await popupPage.evaluate(() => {
+    const row = document.getElementById('writingToggleRow');
+    const slider = row.querySelector('.slider');
+    return row.classList.contains('ready') && !row.classList.contains('animate') && getComputedStyle(slider).transitionDuration === '0s';
+  });
+  assert.equal(noOpenAnimOn, true, 'Writing toggle should never animate on popup open when ON');
   await popupPage.click('#writingToggleRow');
-  await popupPage.waitForTimeout(200);
+  await popupPage.waitForTimeout(250);
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
   await popupPage.reload({ waitUntil: 'networkidle' });
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
+  const noOpenAnimOff = await popupPage.evaluate(() => {
+    const row = document.getElementById('writingToggleRow');
+    const slider = row.querySelector('.slider');
+    return row.classList.contains('ready') && !row.classList.contains('animate') && getComputedStyle(slider).transitionDuration === '0s';
+  });
+  assert.equal(noOpenAnimOff, true, 'Writing toggle should never animate on popup open when OFF');
 
   // Confirm inline writing popup stays hidden on the already-open webpage tab
   await webPage.bringToFront();

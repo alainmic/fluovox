@@ -193,9 +193,11 @@
     }
     .toggle-row.ready .slider {
       opacity: 1;
+    }
+    .toggle-row.animate .slider {
       transition: background 0.16s;
     }
-    .toggle-row.ready .slider::before {
+    .toggle-row.animate .slider::before {
       transition: transform 0.16s;
     }
     .switch input:checked + .slider { background: #3b82f6; }

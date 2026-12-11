@@ -1,4 +1,4 @@
-import { loadSettings, saveSettings, getPlatformShortcuts, applyDocumentTheme } from '../shared/config.js';
+import { loadSettings, getPlatformShortcuts, applyDocumentTheme } from '../shared/config.js';
 
 const engineBadge = document.getElementById('engineBadge');
 const readSelBtn = document.getElementById('readSelBtn');
@@ -36,10 +36,29 @@ async function init() {
   if (kbdQuick) kbdQuick.textContent = keys.readQuick;
   if (kbdGlobal) kbdGlobal.textContent = keys.readGlobal;
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // Fast <1ms local hydrate so theme, language, and writing-helper switch render
+  // in their exact saved state on the very first frame (zero delay, zero animation).
+  try {
+    const stored = await chrome.storage.local.get('liseurSettings');
+    const local = stored?.liseurSettings;
+    if (local && typeof local === 'object') {
+      applyDocumentTheme(local.uiTheme || 'auto');
+      applyPopupLanguage(local.uiLanguage || 'fr', keys);
+      writingAssistToggle.checked = local.enableWritingAssist !== false;
+    } else {
+      writingAssistToggle.checked = true;
+    }
+  } catch {
+    writingAssistToggle.checked = true;
+  }
+  writingToggleRow.classList.add('ready');
+
+  const [[tab], settings] = await Promise.all([
+    chrome.tabs.query({ active: true, currentWindow: true }),
+    loadSettings()
+  ]);
   activeTab = tab || null;
 
-  const settings = await loadSettings();
   applyDocumentTheme(settings.uiTheme || 'auto');
   const isEn = settings.uiLanguage === 'en';
   applyPopupLanguage(settings.uiLanguage, keys);
@@ -61,7 +80,7 @@ async function init() {
       : (keys.isMac ? 'Voix macOS' : 'Voix système');
   }
 
-  // Inline writing helper toggle state (respects school exam policy)
+  // Inline writing helper toggle state (respects school exam policy, still no open animation)
   const lockedByPolicy = Boolean(settings._managed?.forceDisableWritingAssist);
   writingAssistToggle.checked = !lockedByPolicy && settings.enableWritingAssist !== false;
   writingAssistToggle.disabled = lockedByPolicy;
@@ -71,8 +90,6 @@ async function init() {
       ? '🏫 Writing helper (Exam lock)'
       : "🏫 Aide à l'écriture (verrou examen)";
   }
-  // Reveal switch and enable smooth slide transition only after initial saved state is painted
-  requestAnimationFrame(() => writingToggleRow.classList.add('ready'));
 
   // Highlight "Open this PDF" if current tab looks like a PDF
   if (activeTab?.url && (/\.pdf(\?|#|$)/i.test(activeTab.url) || activeTab.url.includes('pdf'))) {
@@ -80,10 +97,15 @@ async function init() {
   }
 }
 
-writingAssistToggle.addEventListener('change', async () => {
+// Enable smooth switch slide animation ONLY when the user interacts with it (never on popup open)
+const enableSwitchAnimation = () => writingToggleRow.classList.add('animate');
+writingToggleRow.addEventListener('pointerdown', enableSwitchAnimation, { once: true });
+writingAssistToggle.addEventListener('keydown', enableSwitchAnimation, { once: true });
+
+writingAssistToggle.addEventListener('change', () => {
   const enabled = Boolean(writingAssistToggle.checked);
-  await saveSettings({ enableWritingAssist: enabled });
-  chrome.runtime.sendMessage({ type: 'LISEUR_SETTINGS_UPDATED' }).catch(() => {});
+  // Persist through the background service worker so closing the popup immediately never drops the save
+  chrome.runtime.sendMessage({ type: 'LISEUR_SET_WRITING_ASSIST', enabled }).catch(() => {});
 });
 
 readSelBtn.addEventListener('click', async () => {
