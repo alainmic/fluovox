@@ -191,7 +191,30 @@ try {
   assert.equal(stayedCollapsed.collapsed, true, 'Floating bar should stay collapsed after reload');
   assert.ok(Math.abs(stayedCollapsed.opacity - 0.55) < 0.02, `Expected default collapsed opacity ~0.55, got ${stayedCollapsed.opacity}`);
 
-  // Expand back to full bar and confirm barMinimized=false persists cleanly
+  // Drag the collapsed icon directly and verify it moves WITHOUT expanding and persists position
+  const fabBox = await webPage.evaluate(() => {
+    const r = document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await webPage.mouse.move(fabBox.x, fabBox.y);
+  await webPage.mouse.down();
+  await webPage.mouse.move(fabBox.x - 120, fabBox.y - 80, { steps: 6 });
+  await webPage.mouse.up();
+  const afterDrag = await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-root').shadowRoot;
+    const dock = sr.getElementById('dock');
+    return {
+      stillCollapsed: sr.getElementById('bar').classList.contains('hidden') && !sr.getElementById('miniFab').classList.contains('hidden'),
+      right: parseInt(dock.style.right || '24', 10),
+      bottom: parseInt(dock.style.bottom || '24', 10)
+    };
+  });
+  assert.equal(afterDrag.stillCollapsed, true, 'Dragging collapsed icon should NOT expand the bar');
+  assert.ok(afterDrag.right >= 120, `Expected collapsed icon right >= 120 after drag, got ${afterDrag.right}`);
+  assert.ok(afterDrag.bottom >= 85, `Expected collapsed icon bottom >= 85 after drag, got ${afterDrag.bottom}`);
+
+  // Wait past click-suppression window, then click collapsed icon to expand back cleanly
+  await webPage.waitForTimeout(280);
   const barRestored = await webPage.evaluate(() => {
     const sr = document.getElementById('fluovox-root').shadowRoot;
     sr.getElementById('miniFab').click();
@@ -199,7 +222,7 @@ try {
   });
   assert.equal(barRestored, true);
   await waitForSetting('barMinimized', false);
-  console.log(`  ✓ 2. Floating bar controls & collapsed-state reload persistence verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed})`);
+  console.log(`  ✓ 2. Floating bar controls, collapsed-icon drag (${afterDrag.right}px, ${afterDrag.bottom}px), & reload persistence verified`);
 
   // Reset language mode back to 'auto' via clicks & verify GoogleBook/Android empty-e.code shortcuts
   const shortcutChecks = await webPage.evaluate(async () => {

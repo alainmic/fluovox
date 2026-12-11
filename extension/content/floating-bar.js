@@ -43,7 +43,7 @@
       settings: 'Paramètres',
       karaokeToggle: 'Afficher / masquer le texte suivi',
       minimize: 'Réduire la barre',
-      expand: 'Ouvrir Fluovox',
+      expand: 'Ouvrir Fluovox (glisser pour déplacer)',
       loading: 'Préparation…',
       noSelection: 'Sélectionne d’abord du texte à lire.',
       gdocsNoSelection: `Dans Google Docs, sélectionne ton texte puis clique Lire (ou fais ${COPY_KEY} puis Lire).`,
@@ -62,7 +62,7 @@
       settings: 'Settings',
       karaokeToggle: 'Show / hide live captions',
       minimize: 'Minimize bar',
-      expand: 'Open Fluovox',
+      expand: 'Open Fluovox (drag to move)',
       loading: 'Preparing…',
       noSelection: 'Select some text first.',
       gdocsNoSelection: `In Google Docs, select text then click Listen (or press ${COPY_KEY} then Listen).`,
@@ -483,6 +483,7 @@
 
       .drag-handle {
         cursor: grab;
+        touch-action: none;
         color: #94a3b8;
         padding: 4px 2px;
         font-size: 14px;
@@ -584,6 +585,8 @@
       /* Minimized FAB */
       .mini-fab {
         pointer-events: auto;
+        cursor: grab;
+        touch-action: none;
         width: 46px;
         height: 46px;
         padding: 0;
@@ -601,6 +604,12 @@
         opacity: 1;
         transform: translateY(-1px) scale(1.06);
         box-shadow: 0 12px 26px rgba(15, 23, 42, 0.44), 0 3px 10px rgba(37, 99, 235, 0.45);
+      }
+      .mini-fab.dragging {
+        cursor: grabbing;
+        opacity: 1;
+        transform: scale(1.04);
+        transition: none;
       }
       .mini-fab.playing {
         opacity: 1;
@@ -1042,10 +1051,28 @@
     sendMsg({ type: 'LISEUR_OPEN_OPTIONS' });
   });
 
+  let suppressFabClickUntil = 0;
+
+  function clampDockToViewport() {
+    const rect = el.dock.getBoundingClientRect();
+    const minLeftPad = 8;
+    if (rect.width > 0 && rect.left < minLeftPad) {
+      const maxRight = Math.max(8, Math.round(window.innerWidth - rect.width - minLeftPad));
+      el.dock.style.right = `${maxRight}px`;
+    }
+    if (rect.height > 0 && rect.top < 8) {
+      const maxBottom = Math.max(8, Math.round(window.innerHeight - rect.height - 8));
+      el.dock.style.bottom = `${maxBottom}px`;
+    }
+  }
+
   function setMinimized(next, persist = true) {
     isMinimized = Boolean(next);
     settings.barMinimized = isMinimized;
     renderUI();
+    if (!isMinimized) {
+      clampDockToViewport();
+    }
     if (persist) {
       sendMsg({ type: 'LISEUR_SET_BAR_MINIMIZED', minimized: isMinimized });
     }
@@ -1055,7 +1082,12 @@
     setMinimized(true);
   });
 
-  el.miniFab.addEventListener('click', () => {
+  el.miniFab.addEventListener('click', (e) => {
+    if (Date.now() < suppressFabClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     setMinimized(false);
   });
 
@@ -1205,40 +1237,82 @@
     }
   }
 
-  // --- Dragging the Floating Dock ---
-  let dragging = false;
-  let dragStartX = 0, dragStartY = 0, startRight = 24, startBottom = 24;
-
-  el.dragHandle.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    el.dragHandle.setPointerCapture(e.pointerId);
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    const rect = el.dock.getBoundingClientRect();
-    startRight = window.innerWidth - rect.right;
-    startBottom = window.innerHeight - rect.bottom;
-  });
-
-  el.dragHandle.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - dragStartX;
-    const dy = e.clientY - dragStartY;
-    const nextRight = Math.max(8, Math.min(window.innerWidth - 120, startRight - dx));
-    const nextBottom = Math.max(8, Math.min(window.innerHeight - 60, startBottom - dy));
-    el.dock.style.right = `${nextRight}px`;
-    el.dock.style.bottom = `${nextBottom}px`;
-  });
-
-  el.dragHandle.addEventListener('pointerup', () => {
-    if (!dragging) return;
-    dragging = false;
+  // --- Dragging the Floating Dock (works on both expanded drag handle AND collapsed orb) ---
+  function persistDockPosition() {
     const right = parseInt(el.dock.style.right || '24', 10);
     const bottom = parseInt(el.dock.style.bottom || '24', 10);
-    chrome.storage.local.get('liseurSettings', (res) => {
-      const cur = res?.liseurSettings || {};
-      chrome.storage.local.set({ liseurSettings: { ...cur, barPosition: { right, bottom } } });
+    settings.barPosition = { right, bottom };
+    if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {
+      chrome.storage.local.get('liseurSettings', (res) => {
+        const cur = res?.liseurSettings || {};
+        chrome.storage.local.set({ liseurSettings: { ...cur, barPosition: { right, bottom } } });
+      });
+    }
+  }
+
+  function bindDockDrag(handleEl, { thresholdPx = 0, isFab = false } = {}) {
+    let activePointerId = null;
+    let dragStartX = 0, dragStartY = 0, startRight = 24, startBottom = 24;
+    let moved = false;
+
+    handleEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      activePointerId = e.pointerId;
+      moved = thresholdPx === 0;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      const rect = el.dock.getBoundingClientRect();
+      startRight = Math.round(window.innerWidth - rect.right);
+      startBottom = Math.round(window.innerHeight - rect.bottom);
+      try {
+        handleEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer events in tests may not have an active pointerId
+      }
     });
-  });
+
+    handleEl.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (!moved) {
+        if (Math.hypot(dx, dy) < thresholdPx) return;
+        moved = true;
+        if (isFab) handleEl.classList.add('dragging');
+      }
+      const maxRight = Math.max(8, window.innerWidth - (isFab ? 54 : 120));
+      const maxBottom = Math.max(8, window.innerHeight - (isFab ? 54 : 60));
+      const nextRight = Math.round(Math.max(8, Math.min(maxRight, startRight - dx)));
+      const nextBottom = Math.round(Math.max(8, Math.min(maxBottom, startBottom - dy)));
+      el.dock.style.right = `${nextRight}px`;
+      el.dock.style.bottom = `${nextBottom}px`;
+    });
+
+    const finishDrag = (e) => {
+      if (activePointerId !== e.pointerId) return;
+      activePointerId = null;
+      if (isFab) handleEl.classList.remove('dragging');
+      try {
+        if (handleEl.hasPointerCapture?.(e.pointerId)) {
+          handleEl.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+      if (moved) {
+        if (isFab) {
+          suppressFabClickUntil = Date.now() + 250;
+        }
+        persistDockPosition();
+      }
+    };
+
+    handleEl.addEventListener('pointerup', finishDrag);
+    handleEl.addEventListener('pointercancel', finishDrag);
+  }
+
+  bindDockDrag(el.dragHandle, { thresholdPx: 0, isFab: false });
+  bindDockDrag(el.miniFab, { thresholdPx: 5, isFab: true });
 
   // --- Listen to Background State & Word Ticks ---
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
