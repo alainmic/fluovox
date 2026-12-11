@@ -41,6 +41,14 @@ import {
   pickBestSystemVoice,
   speakWithWebSpeech
 } from '../extension/offscreen/engines/webspeech-engine.js';
+import {
+  readRequiredEnv,
+  exchangeRefreshToken,
+  uploadPackage,
+  waitForUploadCompletion,
+  publishItem,
+  fetchItemStatus
+} from '../scripts/cws-publish.mjs';
 
 const lexiconRaw = JSON.parse(
   fs.readFileSync(new URL('../extension/shared/lexicon.json', import.meta.url), 'utf8')
@@ -472,4 +480,69 @@ test('pickBestSystemVoice prioritizes fr-CA Amélie Premium and en-CA/Enhanced v
     delete globalThis.window;
     delete globalThis.SpeechSynthesisUtterance;
   }
+});
+
+// =========================================================================
+// 7. CHROME WEB STORE PUBLISH API V2 CLIENT
+// =========================================================================
+
+test('CWS API v2 client exchanges OAuth token, uploads, polls async status, and publishes', async () => {
+  assert.throws(() => readRequiredEnv({}), /Missing required environment variable/);
+
+  const calls = [];
+  let statusPolls = 0;
+  const mockFetch = async (url, init) => {
+    calls.push({ url, method: init.method, headers: init.headers, body: init.body });
+    if (url === 'https://oauth2.googleapis.com/token') {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'mock-access-token' }) };
+    }
+    if (url.endsWith(':upload')) {
+      return { ok: true, status: 200, json: async () => ({ uploadState: 'IN_PROGRESS', crxVersion: '1.0.2' }) };
+    }
+    if (url.endsWith(':fetchStatus')) {
+      statusPolls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          lastAsyncUploadState: statusPolls >= 2 ? 'SUCCEEDED' : 'IN_PROGRESS',
+          publishedItemRevisionStatus: { state: 'PUBLISHED' }
+        })
+      };
+    }
+    if (url.endsWith(':publish')) {
+      return { ok: true, status: 200, json: async () => ({ state: 'PENDING_REVIEW' }) };
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const token = await exchangeRefreshToken(
+    { clientId: 'cid', clientSecret: 'csec', refreshToken: 'rtok' },
+    mockFetch
+  );
+  assert.equal(token, 'mock-access-token');
+
+  const up = await uploadPackage(
+    { publisherId: 'pub-123', itemId: 'item-abc', accessToken: token, zipBuffer: Buffer.from('PK\x03\x04') },
+    mockFetch
+  );
+  assert.equal(up.uploadState, 'IN_PROGRESS');
+
+  const done = await waitForUploadCompletion(
+    { publisherId: 'pub-123', itemId: 'item-abc', accessToken: token, initialUploadState: up.uploadState, intervalMs: 1 },
+    mockFetch,
+    async () => {}
+  );
+  assert.equal(done.uploadState, 'SUCCEEDED');
+  assert.equal(statusPolls, 2);
+
+  const pub = await publishItem(
+    { publisherId: 'pub-123', itemId: 'item-abc', accessToken: token, publishType: 'STAGED_PUBLISH' },
+    mockFetch
+  );
+  assert.equal(pub.state, 'PENDING_REVIEW');
+  assert.ok(calls.some((c) => c.url.includes('/v2/publishers/pub-123/items/item-abc:publish') && c.body.includes('STAGED_PUBLISH')));
+
+  const st = await fetchItemStatus({ publisherId: 'pub-123', itemId: 'item-abc', accessToken: token }, mockFetch);
+  assert.equal(st.publishedItemRevisionStatus.state, 'PUBLISHED');
 });

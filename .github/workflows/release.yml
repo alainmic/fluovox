@@ -1,0 +1,135 @@
+name: Fluovox Release & Chrome Web Store Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to run'
+        type: choice
+        required: true
+        default: 'release'
+        options:
+          - release
+          - upload-only
+          - status-only
+      staged_publish:
+        description: 'Stage publication (hold after review until manually published)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve action & verify manifest version
+        id: meta
+        shell: bash
+        run: |
+          ACTION="${{ github.event.inputs.action || 'release' }}"
+          MANIFEST_VER="$(node -p "require('./extension/manifest.json').version")"
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+          echo "version=$MANIFEST_VER" >> "$GITHUB_OUTPUT"
+
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            if [[ "$TAG_VER" != "$MANIFEST_VER" ]]; then
+              echo "::error::Git tag (${GITHUB_REF_NAME}) does not match extension/manifest.json version (${MANIFEST_VER})."
+              exit 1
+            fi
+          fi
+
+      - name: Check Chrome Web Store review status (status-only)
+        if: steps.meta.outputs.action == 'status-only'
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: node scripts/cws-publish.mjs status
+
+      - name: Run structural & Chrome Web Store checks
+        if: steps.meta.outputs.action != 'status-only'
+        run: python3 tests/verify_extension.py
+
+      - name: Run unit tests
+        if: steps.meta.outputs.action != 'status-only'
+        run: node --test tests/unit_tests.mjs
+
+      - name: Install Playwright Chromium & run MV3 E2E suite
+        if: steps.meta.outputs.action != 'status-only'
+        run: |
+          npm install --no-save playwright-core
+          npx playwright-core install chromium
+          node tests/e2e_chromium.mjs
+
+      - name: Build verified Chrome Web Store & GitHub release packages
+        if: steps.meta.outputs.action != 'status-only'
+        run: |
+          bash ./scripts/pack-cws.sh
+          VER="${{ steps.meta.outputs.version }}"
+          cp "dist/fluovox-cws-v${VER}.zip" "dist/fluovox-v${VER}-chrome.zip"
+          (cd dist && sha256sum "fluovox-v${VER}-chrome.zip" > "fluovox-v${VER}-chrome.zip.sha256")
+          cat "dist/fluovox-v${VER}-chrome.zip.sha256"
+
+      - name: Publish GitHub Release (on tag push)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP="dist/fluovox-v${VER}-chrome.zip"
+          SHA="dist/fluovox-v${VER}-chrome.zip.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "$SHA" --clobber
+          else
+            gh release create "$TAG" "$ZIP" "$SHA" \
+              --title "Fluovox ${TAG}" \
+              --generate-notes
+          fi
+
+      - name: Upload & submit to Chrome Web Store (API v2)
+        if: steps.meta.outputs.action != 'status-only'
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          if [[ -z "${CWS_REFRESH_TOKEN}" || -z "${CWS_PUBLISHER_ID}" || -z "${CWS_ITEM_ID}" ]]; then
+            echo "::warning::Chrome Web Store secrets are not configured yet — skipping CWS upload. See docs/CHROME_WEB_STORE_SUBMISSION.md#6 to enable automatic CWS publishing."
+            exit 0
+          fi
+
+          VER="${{ steps.meta.outputs.version }}"
+          ZIP="dist/fluovox-cws-v${VER}.zip"
+          ARGS=()
+          if [[ "${{ steps.meta.outputs.action }}" == "upload-only" ]]; then
+            ARGS+=(--upload-only)
+          fi
+          if [[ "${{ github.event.inputs.staged_publish }}" == "true" ]]; then
+            ARGS+=(--staged)
+          fi
+          node scripts/cws-publish.mjs release "$ZIP" "${ARGS[@]}"

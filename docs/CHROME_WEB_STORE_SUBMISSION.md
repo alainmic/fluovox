@@ -145,3 +145,40 @@ All assets below are updated with the **Flowing `F` (Option A)** icon and saved 
   - **Private** (specific Google accounts or a Google Workspace school domain) — fastest way to share exclusively with a specific family, classroom, or school
   - **Unlisted** (anyone with the direct link can install, hidden from public search)
   - **Public** (discoverable by everyone on the Chrome Web Store)
+
+---
+
+## 6. Automated Releases via GitHub Actions (Chrome Web Store API v2)
+
+Fluovox includes a zero-dependency Chrome Web Store API v2 script (`scripts/cws-publish.mjs`) and GitHub Actions workflow (`.github/workflows/release.yml`).
+
+Once the 5 GitHub secrets below are configured, releasing a new version (`v1.0.2`, `v1.1.0`, etc.) is fully automatic:
+1. Update `"version"` in `extension/manifest.json` (e.g., `"1.0.2"`), commit, and push.
+2. Push the matching git tag: `git tag v1.0.2 && git push origin v1.0.2`.
+3. GitHub Actions automatically runs all checks + Chromium E2E tests, builds the verified `.zip`, creates the GitHub Release, uploads the `.zip` to Chrome Web Store API v2, and submits it for review.
+
+You can also run **Actions → Fluovox Release & Chrome Web Store Publish → Run workflow** anytime to check live review status (`status-only`), upload a draft without submitting (`upload-only`), or trigger a staged release.
+
+### One-Time 5-Minute OAuth Setup
+
+1. **Find your Publisher ID and Item ID** in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole):
+   - **`CWS_PUBLISHER_ID`**: Open **Account** (left sidebar) → copy your **Publisher ID** (UUID).
+   - **`CWS_ITEM_ID`**: Open **Items → Fluovox** → copy the 32-character extension ID from the URL or top of the page.
+2. **Create OAuth credentials in Google Cloud Console** ([console.cloud.google.com](https://console.cloud.google.com)):
+   - Create or select a project (e.g., `fluovox-cws`).
+   - Go to **APIs & Services → Library** → search **Chrome Web Store API** → click **Enable**.
+   - Go to **Google Auth Platform → Branding / Audience** → set App Name (`Fluovox CWS Uploader`), set User Type to **External**, and add your Chrome Web Store publisher Google email under **Test users** *(keep status in Testing or Publish to Production so refresh tokens don't expire after 7 days — **tip:** publishing the OAuth app in Production avoids the 7-day test-token expiry!)*.
+   - Go to **Clients → Create Client** → **Web application**:
+     - Under **Authorized redirect URIs**, add: `https://developers.google.com/oauthplayground`
+     - Copy your **`CWS_CLIENT_ID`** and **`CWS_CLIENT_SECRET`**.
+3. **Generate your Refresh Token (`CWS_REFRESH_TOKEN`):**
+   - Open [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground).
+   - Click the gear icon (**⚙**, top right) → check **Use your own OAuth credentials** → paste your `CWS_CLIENT_ID` and `CWS_CLIENT_SECRET`.
+   - In Step 1 (left panel), enter scope: `https://www.googleapis.com/auth/chromewebstore` → click **Authorize APIs** and sign in with your Fluovox publisher Google account.
+   - In Step 2, click **Exchange authorization code for tokens** → copy the **Refresh token** (`CWS_REFRESH_TOKEN`).
+4. **Add the 5 secrets to your GitHub repository** (**Settings → Secrets and variables → Actions → New repository secret** — or via `gh secret set`):
+   - `CWS_PUBLISHER_ID`
+   - `CWS_ITEM_ID`
+   - `CWS_CLIENT_ID`
+   - `CWS_CLIENT_SECRET`
+   - `CWS_REFRESH_TOKEN`
