@@ -1,4 +1,4 @@
-import { getPlatformShortcuts, loadSettings, saveSettings } from '../shared/config.js';
+import { getPlatformShortcuts, loadSettings, saveSettings, applyDocumentTheme } from '../shared/config.js';
 
 const KEYS = getPlatformShortcuts();
 
@@ -452,12 +452,16 @@ chrome.runtime.onMessage.addListener((msg) => {
     state.currentSentenceIndex = msg.sentenceIndex;
     state.currentWordIndex = msg.wordIndex;
     updateHighlight(msg.sentenceIndex, msg.wordIndex);
+  } else if (msg?.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
+    settings = { ...settings, ...msg.settings };
+    applyDocumentTheme(settings.uiTheme || 'auto');
   }
 });
 
 // Boot
 (async function init() {
   settings = await loadSettings();
+  applyDocumentTheme(settings.uiTheme || 'auto');
   el.echoCheck.checked = Boolean(settings.echoSentenceOnPeriod);
   const isEn = settings.uiLanguage === 'en';
   if (isEn) {

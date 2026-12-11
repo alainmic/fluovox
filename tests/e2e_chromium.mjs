@@ -271,10 +271,20 @@ try {
   await optPage.reload({ waitUntil: 'networkidle' });
   assert.equal(await optPage.inputValue('#uiLanguage'), 'en');
   assert.ok((await optPage.textContent('h1')).includes('Settings'));
-  // Restore French default
+  // Restore French default & verify system Dark Mode default + manual override
   await optPage.selectOption('#uiLanguage', 'fr');
+  assert.equal(await optPage.inputValue('#uiTheme'), 'auto');
+  await optPage.emulateMedia({ colorScheme: 'dark' });
+  const darkBgAuto = await optPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(darkBgAuto, 'rgb(15, 23, 42)', `Options should follow system dark mode by default, got ${darkBgAuto}`);
+  await optPage.selectOption('#uiTheme', 'light');
   await optPage.waitForTimeout(150);
-  console.log('  ✓ 4. Options instant auto-save & live EN/FR UI persistence verified');
+  const lightOverrideBg = await optPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(lightOverrideBg, 'rgb(241, 245, 249)', `Explicit light override should apply, got ${lightOverrideBg}`);
+  await optPage.selectOption('#uiTheme', 'auto');
+  await optPage.emulateMedia({ colorScheme: 'light' });
+  await optPage.waitForTimeout(150);
+  console.log('  ✓ 4. Options instant auto-save, live EN/FR UI, & system dark mode verified');
 
   // 5. Side Panel Writing Pad (FR homophones)
   const spPage = await context.newPage();

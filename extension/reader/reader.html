@@ -5,16 +5,23 @@
   <title>Fluovox — Lecteur PDF &amp; Mode Lecture</title>
   <style>
     :root {
+      color-scheme: light dark;
       --bg: #f8f4e8;
       --paper: #fffdf7;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e5dec9;
+      --brand: #2563eb;
+      --notice-bg: #fffbeb;
+      --notice-fg: #92400e;
+      --notice-border: #fde68a;
+      --drop-hover: #eff6ff;
       --sent-bg: rgba(254, 240, 138, 0.62);
       --word-bg: #2563eb;
       --word-fg: #ffffff;
     }
     body.theme-light {
+      color-scheme: light;
       --bg: #f1f5f9;
       --paper: #ffffff;
       --text: #0f172a;
@@ -22,11 +29,17 @@
       --border: #e2e8f0;
     }
     body.theme-dark {
+      color-scheme: dark;
       --bg: #0f172a;
       --paper: #1e293b;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --border: #334155;
+      --brand: #93c5fd;
+      --notice-bg: #451a03;
+      --notice-fg: #fcd34d;
+      --notice-border: #b45309;
+      --drop-hover: #1e3a5f;
       --sent-bg: rgba(250, 204, 21, 0.22);
       --word-bg: #facc15;
       --word-fg: #0f172a;
@@ -71,7 +84,7 @@
       gap: 8px;
       font-weight: 800;
       font-size: 15px;
-      color: #2563eb;
+      color: var(--brand);
       margin-right: 6px;
     }
     .brand img { width: 24px; height: 24px; border-radius: 6px; }
@@ -128,9 +141,9 @@
     }
 
     .notice-bar {
-      background: #fffbeb;
-      color: #92400e;
-      border-bottom: 1px solid #fde68a;
+      background: var(--notice-bg);
+      color: var(--notice-fg);
+      border-bottom: 1px solid var(--notice-border);
       padding: 8px 20px;
       font-size: 13px;
       display: none;
@@ -154,8 +167,8 @@
       transition: background 0.15s, border-color 0.15s;
     }
     .dropzone.dragover {
-      background: #eff6ff;
-      border-color: #2563eb;
+      background: var(--drop-hover);
+      border-color: #3b82f6;
     }
     .dropzone h1 {
       margin: 0 0 10px;

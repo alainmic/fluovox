@@ -1,4 +1,4 @@
-import { loadSettings, saveSettings, getPlatformShortcuts } from '../shared/config.js';
+import { loadSettings, saveSettings, getPlatformShortcuts, applyDocumentTheme } from '../shared/config.js';
 
 const engineBadge = document.getElementById('engineBadge');
 const readSelBtn = document.getElementById('readSelBtn');
@@ -40,6 +40,7 @@ async function init() {
   activeTab = tab || null;
 
   const settings = await loadSettings();
+  applyDocumentTheme(settings.uiTheme || 'auto');
   const isEn = settings.uiLanguage === 'en';
   applyPopupLanguage(settings.uiLanguage, keys);
 

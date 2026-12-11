@@ -4,13 +4,88 @@
   <meta charset="UTF-8" />
   <title>Fluovox</title>
   <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-hover: #eff6ff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --brand: #1e3a8a;
+      --border: #e2e8f0;
+      --border-hover: #93c5fd;
+      --badge-bg: #dbeafe;
+      --badge-fg: #1d4ed8;
+      --warn-bg: #fef3c7;
+      --warn-fg: #b45309;
+      --pdf-bg: #fffbeb;
+      --pdf-border: #fcd34d;
+      --pdf-fg: #92400e;
+      --pdf-hover: #fef3c7;
+      --hint-bg: #f1f5f9;
+      --kbd-bg: #ffffff;
+      --kbd-border: #cbd5e1;
+      --kbd-fg: #334155;
+      --switch-off: #cbd5e1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-hover: #273549;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --brand: #93c5fd;
+        --border: #334155;
+        --border-hover: #60a5fa;
+        --badge-bg: #1e3a5f;
+        --badge-fg: #93c5fd;
+        --warn-bg: #451a03;
+        --warn-fg: #fcd34d;
+        --pdf-bg: #422006;
+        --pdf-border: #b45309;
+        --pdf-fg: #fde68a;
+        --pdf-hover: #52290a;
+        --hint-bg: #1e293b;
+        --kbd-bg: #0f172a;
+        --kbd-border: #475569;
+        --kbd-fg: #e2e8f0;
+        --switch-off: #475569;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #273549;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --brand: #93c5fd;
+      --border: #334155;
+      --border-hover: #60a5fa;
+      --badge-bg: #1e3a5f;
+      --badge-fg: #93c5fd;
+      --warn-bg: #451a03;
+      --warn-fg: #fcd34d;
+      --pdf-bg: #422006;
+      --pdf-border: #b45309;
+      --pdf-fg: #fde68a;
+      --pdf-hover: #52290a;
+      --hint-bg: #1e293b;
+      --kbd-bg: #0f172a;
+      --kbd-border: #475569;
+      --kbd-fg: #e2e8f0;
+      --switch-off: #475569;
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
       width: 300px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-      background: #f8fafc;
-      color: #0f172a;
+      background: var(--bg);
+      color: var(--text);
       padding: 14px;
     }
     .header {
@@ -25,7 +100,7 @@
       gap: 8px;
       font-weight: 800;
       font-size: 15px;
-      color: #1e3a8a;
+      color: var(--brand);
     }
     .brand img { width: 24px; height: 24px; border-radius: 6px; }
     .badge {
@@ -33,19 +108,19 @@
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 999px;
-      background: #dbeafe;
-      color: #1d4ed8;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
     }
     .badge.warn {
-      background: #fef3c7;
-      color: #b45309;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
     }
     .stack { display: flex; flex-direction: column; gap: 8px; }
     button {
       width: 100%;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      color: #0f172a;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 13.5px;
@@ -57,7 +132,7 @@
       gap: 9px;
       transition: background 0.14s, border-color 0.14s;
     }
-    button:hover { background: #eff6ff; border-color: #93c5fd; }
+    button:hover { background: var(--surface-hover); border-color: var(--border-hover); }
     button.primary {
       background: linear-gradient(135deg, #2563eb, #4f46e5);
       color: #ffffff;
@@ -66,16 +141,16 @@
     }
     button.primary:hover { filter: brightness(1.06); }
     button.pdf-cta {
-      background: #fffbeb;
-      border-color: #fcd34d;
-      color: #92400e;
+      background: var(--pdf-bg);
+      border-color: var(--pdf-border);
+      color: var(--pdf-fg);
     }
-    button.pdf-cta:hover { background: #fef3c7; }
+    button.pdf-cta:hover { background: var(--pdf-hover); }
     .toggle-row {
       width: 100%;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      color: #0f172a;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
       border-radius: 10px;
       padding: 9px 12px;
       font-size: 13px;
@@ -88,7 +163,7 @@
       user-select: none;
       transition: background 0.14s, border-color 0.14s;
     }
-    .toggle-row:hover { background: #eff6ff; border-color: #93c5fd; }
+    .toggle-row:hover { background: var(--surface-hover); border-color: var(--border-hover); }
     .toggle-row.locked { opacity: 0.65; cursor: not-allowed; }
     .toggle-label { display: flex; align-items: center; gap: 8px; }
     .switch {
@@ -101,7 +176,7 @@
     .slider {
       position: absolute;
       inset: 0;
-      background: #cbd5e1;
+      background: var(--switch-off);
       border-radius: 999px;
       opacity: 0;
     }
@@ -123,27 +198,27 @@
     .toggle-row.ready .slider::before {
       transition: transform 0.16s;
     }
-    .switch input:checked + .slider { background: #2563eb; }
+    .switch input:checked + .slider { background: #3b82f6; }
     .switch input:checked + .slider::before { transform: translateX(16px); }
     .hidden { display: none; }
     .hint {
       margin-top: 10px;
       font-size: 11.5px;
-      color: #64748b;
+      color: var(--muted);
       line-height: 1.45;
       padding: 8px 10px;
-      background: #f1f5f9;
+      background: var(--hint-bg);
       border-radius: 8px;
     }
     .kbd {
       display: inline-block;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
+      background: var(--kbd-bg);
+      border: 1px solid var(--kbd-border);
       border-radius: 4px;
       padding: 0 5px;
       font-size: 11px;
       font-weight: 700;
-      color: #334155;
+      color: var(--kbd-fg);
     }
   </style>
 </head>

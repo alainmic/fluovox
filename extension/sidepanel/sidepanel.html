@@ -4,19 +4,118 @@
   <meta charset="UTF-8" />
   <title>Fluovox — Lecture &amp; Écriture</title>
   <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --surface-hover: #e2e8f0;
+      --surface-active: #eff6ff;
+      --karaoke-bg: #fffdf7;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --muted-strong: #475569;
+      --brand: #1e3a8a;
+      --accent: #1d4ed8;
+      --accent-border: #93c5fd;
+      --border: #e2e8f0;
+      --border-input: #cbd5e1;
+      --divider: #f1f5f9;
+      --badge-bg: #dbeafe;
+      --badge-fg: #1e40af;
+      --notice-bg: #fffbeb;
+      --notice-fg: #92400e;
+      --notice-border: #fde68a;
+      --sent-bg: rgba(254, 240, 138, 0.58);
+      --word-bg: #2563eb;
+      --word-fg: #ffffff;
+      --num-bg: #e2e8f0;
+      --num-fg: #334155;
+      --spk-bg: #dbeafe;
+      --spk-fg: #1d4ed8;
+      --spk-hover: #bfdbfe;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-subtle: #0f172a;
+        --surface-hover: #334155;
+        --surface-active: #1e3a5f;
+        --karaoke-bg: #1e293b;
+        --text: #f1f5f9;
+        --text-secondary: #cbd5e1;
+        --muted: #94a3b8;
+        --muted-strong: #cbd5e1;
+        --brand: #93c5fd;
+        --accent: #93c5fd;
+        --accent-border: #3b82f6;
+        --border: #334155;
+        --border-input: #475569;
+        --divider: #334155;
+        --badge-bg: #1e3a5f;
+        --badge-fg: #93c5fd;
+        --notice-bg: #451a03;
+        --notice-fg: #fcd34d;
+        --notice-border: #b45309;
+        --sent-bg: rgba(250, 204, 21, 0.22);
+        --word-bg: #facc15;
+        --word-fg: #0f172a;
+        --num-bg: #334155;
+        --num-fg: #e2e8f0;
+        --spk-bg: #1e3a5f;
+        --spk-fg: #93c5fd;
+        --spk-hover: #1d4ed8;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-subtle: #0f172a;
+      --surface-hover: #334155;
+      --surface-active: #1e3a5f;
+      --karaoke-bg: #1e293b;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --muted-strong: #cbd5e1;
+      --brand: #93c5fd;
+      --accent: #93c5fd;
+      --accent-border: #3b82f6;
+      --border: #334155;
+      --border-input: #475569;
+      --divider: #334155;
+      --badge-bg: #1e3a5f;
+      --badge-fg: #93c5fd;
+      --notice-bg: #451a03;
+      --notice-fg: #fcd34d;
+      --notice-border: #b45309;
+      --sent-bg: rgba(250, 204, 21, 0.22);
+      --word-bg: #facc15;
+      --word-fg: #0f172a;
+      --num-bg: #334155;
+      --num-fg: #e2e8f0;
+      --spk-bg: #1e3a5f;
+      --spk-fg: #93c5fd;
+      --spk-hover: #1d4ed8;
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-      background: #f8fafc;
-      color: #0f172a;
+      background: var(--bg);
+      color: var(--text);
       display: flex;
       flex-direction: column;
       height: 100vh;
     }
     header {
-      background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
       padding: 10px 14px;
       display: flex;
       align-items: center;
@@ -28,7 +127,7 @@
       gap: 8px;
       font-weight: 800;
       font-size: 15px;
-      color: #1e3a8a;
+      color: var(--brand);
     }
     .brand img { width: 22px; height: 22px; border-radius: 5px; }
 
@@ -36,8 +135,8 @@
     .mode-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
       padding: 6px 12px;
       gap: 6px;
     }
@@ -46,19 +145,19 @@
       padding: 8px 10px;
       font-size: 13px;
       font-weight: 700;
-      background: #f1f5f9;
-      color: #475569;
+      background: var(--surface-subtle);
+      color: var(--muted-strong);
       border: 1px solid transparent;
     }
     .mode-tab.active {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-color: #93c5fd;
+      background: var(--surface-active);
+      color: var(--accent);
+      border-color: var(--accent-border);
     }
 
     .controls {
-      background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
       padding: 10px 14px;
       display: flex;
       flex-direction: column;
@@ -72,9 +171,9 @@
     }
     button {
       font-family: inherit;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      color: #0f172a;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
       border-radius: 999px;
       padding: 6px 11px;
       font-size: 12.5px;
@@ -85,7 +184,7 @@
       justify-content: center;
       gap: 5px;
     }
-    button:hover { background: #e2e8f0; }
+    button:hover { background: var(--surface-hover); }
     button:disabled { opacity: 0.4; cursor: default; }
     .btn-primary {
       background: linear-gradient(135deg, #2563eb, #4f46e5);
@@ -104,7 +203,7 @@
     }
     .speed-row input[type="range"] {
       flex: 1;
-      accent-color: #2563eb;
+      accent-color: #3b82f6;
     }
     .presets {
       display: flex;
@@ -113,7 +212,7 @@
     .preset-btn {
       padding: 4px 8px;
       font-size: 11.5px;
-      background: #ffffff;
+      background: var(--surface);
     }
     .preset-btn.active {
       background: #2563eb;
@@ -121,9 +220,9 @@
       border-color: #2563eb;
     }
     .notice {
-      background: #fffbeb;
-      color: #92400e;
-      border-bottom: 1px solid #fde68a;
+      background: var(--notice-bg);
+      color: var(--notice-fg);
+      border-bottom: 1px solid var(--notice-border);
       padding: 8px 14px;
       font-size: 12px;
       display: none;
@@ -143,8 +242,8 @@
 
     /* Karaoke Reading View */
     .karaoke-box {
-      background: #fffdf7;
-      border: 1px solid #e2e8f0;
+      background: var(--karaoke-bg);
+      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
       font-size: 17px;
@@ -157,19 +256,19 @@
       cursor: pointer;
       display: inline;
     }
-    .sent:hover { background: #f1f5f9; }
-    .sent.active { background: rgba(254, 240, 138, 0.58); }
+    .sent:hover { background: var(--surface-subtle); }
+    .sent.active { background: var(--sent-bg); }
     .word {
       border-radius: 4px;
       padding: 1px 2px;
     }
     .word.active {
-      background: #2563eb;
-      color: #ffffff;
+      background: var(--word-bg);
+      color: var(--word-fg);
       font-weight: 700;
     }
     .empty {
-      color: #64748b;
+      color: var(--muted);
       font-size: 13.5px;
       line-height: 1.6;
     }
@@ -185,8 +284,8 @@
     .write-badge {
       font-size: 11.5px;
       font-weight: 700;
-      color: #1e40af;
-      background: #dbeafe;
+      color: var(--badge-fg);
+      background: var(--badge-bg);
       padding: 3px 9px;
       border-radius: 999px;
     }
@@ -196,43 +295,43 @@
       gap: 5px;
       font-size: 12px;
       font-weight: 600;
-      color: #334155;
+      color: var(--text-secondary);
       cursor: pointer;
     }
     textarea {
       width: 100%;
       min-height: 150px;
-      border: 2px solid #cbd5e1;
+      border: 2px solid var(--border-input);
       border-radius: 14px;
       padding: 12px 14px;
       font-family: inherit;
       font-size: 16px;
       line-height: 1.65;
-      background: #ffffff;
-      color: #0f172a;
+      background: var(--surface);
+      color: var(--text);
       resize: vertical;
     }
     textarea:focus {
       outline: none;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
     }
 
     /* Phonetic Predictions Card */
     .pred-panel {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     }
     .pred-title {
       padding: 7px 12px;
-      background: #f1f5f9;
-      border-bottom: 1px solid #e2e8f0;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
       font-size: 11.5px;
       font-weight: 700;
-      color: #475569;
+      color: var(--muted-strong);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -246,20 +345,20 @@
       align-items: center;
       gap: 8px;
       padding: 8px 10px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--divider);
       cursor: pointer;
       transition: background 0.1s;
     }
     .pred-item:last-child { border-bottom: none; }
     .pred-item:hover, .pred-item.focused {
-      background: #eff6ff;
+      background: var(--surface-active);
     }
     .pred-num {
       width: 20px;
       height: 20px;
       border-radius: 6px;
-      background: #e2e8f0;
-      color: #334155;
+      background: var(--num-bg);
+      color: var(--num-fg);
       font-size: 11px;
       font-weight: 800;
       display: inline-flex;
@@ -270,11 +369,11 @@
     .pred-word {
       font-size: 15.5px;
       font-weight: 700;
-      color: #0f172a;
+      color: var(--text);
     }
     .pred-clue {
       font-size: 12px;
-      color: #475569;
+      color: var(--muted);
       flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -284,16 +383,16 @@
       padding: 4px 8px;
       font-size: 13px;
       border-radius: 8px;
-      background: #dbeafe;
-      color: #1d4ed8;
+      background: var(--spk-bg);
+      color: var(--spk-fg);
       border: none;
       flex-shrink: 0;
     }
-    .pred-speak:hover { background: #bfdbfe; }
+    .pred-speak:hover { background: var(--spk-hover); color: #ffffff; }
     .pred-empty {
       padding: 12px;
       font-size: 12.5px;
-      color: #64748b;
+      color: var(--muted);
       line-height: 1.5;
     }
   </style>

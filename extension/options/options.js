@@ -3,7 +3,8 @@ import {
   LOCAL_AI_VOICES,
   AZURE_REGIONS,
   loadSettings,
-  saveSettings
+  saveSettings,
+  applyDocumentTheme
 } from '../shared/config.js';
 
 const el = {
@@ -39,6 +40,7 @@ const el = {
   highlightOffsetMs: document.getElementById('highlightOffsetMs'),
   highlightOffsetVal: document.getElementById('highlightOffsetVal'),
   uiLanguage: document.getElementById('uiLanguage'),
+  uiTheme: document.getElementById('uiTheme'),
 
   showFloatingBar: document.getElementById('showFloatingBar'),
   showSelectionBubble: document.getElementById('showSelectionBubble'),
@@ -66,6 +68,11 @@ const OPTIONS_I18N = {
     echoSub: "Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille",
     profileTitle: '🏫 5. Partage de profil (Écoles & Orthopédagogues)',
     profileSub: 'Exporte ou importe un profil JSON (voix, vitesses, préférences) pour configurer rapidement plusieurs appareils sans console MDM.',
+    uiLangLabel: "Langue de l'interface",
+    uiThemeLabel: 'Thème / Apparence',
+    themeAuto: '🌓 Automatique (système / Chrome)',
+    themeLight: '☀️ Clair',
+    themeDark: '🌙 Sombre',
     exportBtn: '📤 Exporter le profil (JSON)',
     importBtn: '📥 Importer un profil (JSON)',
     h1: '🎙️ 1. Moteur de voix IA',
@@ -86,6 +93,11 @@ const OPTIONS_I18N = {
     echoSub: 'Immediately reads back each finished sentence so missing words are easy to catch by ear',
     profileTitle: '🏫 5. Profile Sharing (Schools & Therapists)',
     profileSub: 'Export or import a JSON profile (voices, speeds, preferences) to configure multiple student devices in seconds without MDM.',
+    uiLangLabel: 'Interface language',
+    uiThemeLabel: 'Theme / Appearance',
+    themeAuto: '🌓 Automatic (System / Chrome)',
+    themeLight: '☀️ Light',
+    themeDark: '🌙 Dark',
     exportBtn: '📤 Export Profile (JSON)',
     importBtn: '📥 Import Profile (JSON)',
     h1: '🎙️ 1. AI Voice Engine',
@@ -203,6 +215,7 @@ function readFormSettings() {
     sentencePauseMs: Number(el.sentencePauseMs.value),
     highlightOffsetMs: Number(el.highlightOffsetMs.value),
     uiLanguage: el.uiLanguage.value,
+    uiTheme: el.uiTheme.value,
     showFloatingBar: el.showFloatingBar.checked,
     showSelectionBubble: el.showSelectionBubble.checked,
     inlineHighlight: el.inlineHighlight.checked,
@@ -342,9 +355,11 @@ el.testMacEnBtn.addEventListener('click', () => runVoiceTest('webspeech', 'en', 
   el.enableWritingAssist,
   el.speakCandidateOnHover,
   el.echoSentenceOnPeriod,
-  el.uiLanguage
+  el.uiLanguage,
+  el.uiTheme
 ].forEach((ctrl) => ctrl.addEventListener('change', () => {
   if (ctrl === el.uiLanguage) applyOptionsLanguage(el.uiLanguage.value);
+  if (ctrl === el.uiTheme) applyDocumentTheme(el.uiTheme.value);
   persistForm(true);
 }));
 
@@ -411,6 +426,8 @@ el.importProfileInput.addEventListener('change', async (e) => {
   el.highlightOffsetMs.value = String(off);
   el.highlightOffsetVal.textContent = `${off >= 0 ? '+' : ''}${off} ms`;
   el.uiLanguage.value = s.uiLanguage || 'fr';
+  el.uiTheme.value = s.uiTheme || 'auto';
+  applyDocumentTheme(el.uiTheme.value);
 
   el.showFloatingBar.checked = s.showFloatingBar !== false;
   el.showSelectionBubble.checked = s.showSelectionBubble !== false;

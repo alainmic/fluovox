@@ -23,6 +23,8 @@ import {
   applyManagedPolicy,
   getPlatformShortcuts,
   isMacPlatform,
+  resolveIsDarkMode,
+  applyDocumentTheme,
   loadSettings,
   saveSettings,
   t
@@ -233,6 +235,14 @@ test('Config defaults, i18n copy shortcut substitution, and managed policy enfor
   assert.equal(DEFAULT_SETTINGS.azureVoiceFr, 'fr-CA-SylvieNeural');
   assert.equal(DEFAULT_SETTINGS.speedFr, 1.0);
   assert.equal(DEFAULT_SETTINGS.speedEn, 0.85);
+  assert.equal(DEFAULT_SETTINGS.uiTheme, 'auto');
+  assert.equal(resolveIsDarkMode('dark'), true);
+  assert.equal(resolveIsDarkMode('light'), false);
+  const fakeRoot = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  applyDocumentTheme('dark', fakeRoot);
+  assert.equal(fakeRoot.attrs['data-theme'], 'dark');
+  applyDocumentTheme('auto', fakeRoot);
+  assert.equal(fakeRoot.attrs['data-theme'], undefined);
   assert.ok(AZURE_VOICES.fr.some((v) => v.id === 'fr-CA-SylvieNeural' && v.locale === 'fr-CA'));
 
   const keys = getPlatformShortcuts();

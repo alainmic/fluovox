@@ -1,6 +1,6 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { splitIntoSentences } from '../shared/text-cleaner.js';
-import { loadSettings, saveSettings } from '../shared/config.js';
+import { loadSettings, saveSettings, resolveIsDarkMode } from '../shared/config.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdfjs/pdf.worker.min.mjs');
 
@@ -435,13 +435,20 @@ chrome.runtime.onMessage.addListener((msg) => {
     state.currentSentenceIndex = msg.sentenceIndex;
     state.currentWordIndex = msg.wordIndex;
     updateDocHighlight(msg.sentenceIndex, msg.wordIndex);
+  } else if (msg?.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
+    if (!msg.settings._userSetReaderTheme) {
+      applyTheme(resolveIsDarkMode(msg.settings.uiTheme || 'auto') ? 'dark' : 'cream');
+    }
   }
 });
 
 // Boot
 (async function init() {
   const settings = await loadSettings();
-  applyTheme(settings.readerTheme || 'cream');
+  const initialTheme = settings._userSetReaderTheme
+    ? (settings.readerTheme || 'cream')
+    : (resolveIsDarkMode(settings.uiTheme || 'auto') ? 'dark' : 'cream');
+  applyTheme(initialTheme);
   fontSize = settings.readerFontSize || 21;
   el.docBody.style.fontSize = `${fontSize}px`;
   if (settings.uiLanguage === 'en') {

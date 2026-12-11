@@ -169,6 +169,7 @@ export const DEFAULT_SETTINGS = {
   speakCandidateOnHover: true, // Pronounce hovered/focused prediction word automatically
 
   // UI & Accessibility preferences
+  uiTheme: 'auto', // 'auto' (system/Chrome) | 'light' | 'dark'
   showFloatingBar: true,
   showSelectionBubble: true,
   showKaraokeStrip: true,
@@ -179,6 +180,25 @@ export const DEFAULT_SETTINGS = {
   readerFont: 'lexend', // 'lexend' | 'system' | 'mono'
   readerFontSize: 22
 };
+
+export function resolveIsDarkMode(uiTheme = 'auto') {
+  if (uiTheme === 'dark') return true;
+  if (uiTheme === 'light') return false;
+  try {
+    return Boolean(typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  } catch {
+    return false;
+  }
+}
+
+export function applyDocumentTheme(uiTheme = 'auto', rootEl = typeof document !== 'undefined' ? document.documentElement : null) {
+  if (!rootEl) return;
+  if (uiTheme === 'dark' || uiTheme === 'light') {
+    rootEl.setAttribute('data-theme', uiTheme);
+  } else {
+    rootEl.removeAttribute('data-theme');
+  }
+}
 
 export const SPEED_PRESETS = [0.75, 0.9, 1.0, 1.2];
 
@@ -426,6 +446,7 @@ export function saveSettings(patch) {
     if (cleanPatch.speedEn !== undefined) cleanPatch._userSetSpeedEn = true;
     if (cleanPatch.azureVoiceFr) cleanPatch._userSetVoiceFr = true;
     if (cleanPatch.azureVoiceEn) cleanPatch._userSetVoiceEn = true;
+    if (cleanPatch.readerTheme) cleanPatch._userSetReaderTheme = true;
 
     const next = { ...cleanCurrent, ...cleanPatch };
     await chrome.storage.local.set({ liseurSettings: next });
