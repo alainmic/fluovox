@@ -3,7 +3,7 @@
     "message": "Fluovox — Bilingual AI Reader & Writing Assist (FR / EN)"
   },
   "extDescription": {
-    "message": "Fluent AI read-aloud (FR-CA / EN), word-by-word highlighting, speed control, PDF reader, and offline phonetic word prediction."
+    "message": "Free & open-source: fluent AI read-aloud (FR-CA / EN), word highlighting, PDF reader, and 100% offline phonetic word helper."
   },
   "cmdReadSelection": {
     "message": "Read selected text aloud"
