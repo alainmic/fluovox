@@ -583,14 +583,35 @@
       /* Minimized FAB */
       .mini-fab {
         pointer-events: auto;
-        width: 48px;
-        height: 48px;
+        width: 46px;
+        height: 46px;
+        padding: 0;
         border-radius: 999px;
-        background: linear-gradient(135deg, #2563eb, #4f46e5);
+        background: linear-gradient(135deg, #38bdf8 0%, #2563eb 42%, #4338ca 100%);
         color: #ffffff;
-        font-size: 20px;
-        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.36);
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35);
         border: 2px solid var(--fv-fab-border);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      .mini-fab:hover {
+        transform: translateY(-1px) scale(1.06);
+        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      }
+      .mini-fab.playing {
+        box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.34), 0 8px 22px rgba(37, 99, 235, 0.52);
+      }
+      .mini-fab svg {
+        width: 24px;
+        height: 24px;
+        display: block;
+      }
+      .mini-fab.playing .fv-w1 { animation: fvWave 0.9s ease-in-out infinite; transform-origin: center; }
+      .mini-fab.playing .fv-w2 { animation: fvWave 0.75s ease-in-out 0.15s infinite; transform-origin: center; }
+      .mini-fab.playing .fv-w3 { animation: fvWave 0.85s ease-in-out 0.3s infinite; transform-origin: center; }
+      .mini-fab.playing .fv-w4 { animation: fvWave 0.7s ease-in-out 0.45s infinite; transform-origin: center; }
+      @keyframes fvWave {
+        0%, 100% { transform: scaleY(1); }
+        50% { transform: scaleY(0.62); }
       }
       .mini-fab.hidden { display: none; }
       .bar.hidden { display: none; }
@@ -671,7 +692,14 @@
         <button class="btn-icon" id="minBtn" title="Réduire">−</button>
       </div>
 
-      <button class="mini-fab hidden" id="miniFab" title="Ouvrir Fluovox">🔊</button>
+      <button class="mini-fab hidden" id="miniFab" title="Ouvrir Fluovox" aria-label="Fluovox">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect class="fv-w1" x="4" y="11" width="4" height="10" rx="2" fill="#ffffff" fill-opacity="0.92"/>
+          <rect class="fv-w2" x="10.5" y="6.5" width="4" height="19" rx="2" fill="#ffffff"/>
+          <rect class="fv-w3" x="17" y="4" width="4.5" height="24" rx="2.25" fill="#facc15"/>
+          <rect class="fv-w4" x="24" y="9" width="4" height="14" rx="2" fill="#ffffff" fill-opacity="0.95"/>
+        </svg>
+      </button>
     </div>
   `;
 
@@ -873,6 +901,7 @@
     el.miniFab.classList.toggle('hidden', !isMinimized);
 
     const active = state.status === 'playing' || state.status === 'paused' || state.status === 'loading';
+    el.miniFab.classList.toggle('playing', state.status === 'playing');
 
     if (state.status === 'loading') {
       el.playBtn.textContent = `⏳ ${tr('loading')}`;
