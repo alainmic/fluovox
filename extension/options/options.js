@@ -4,7 +4,8 @@ import {
   AZURE_REGIONS,
   loadSettings,
   saveSettings,
-  applyDocumentTheme
+  applyDocumentTheme,
+  clampCollapsedOpacity
 } from '../shared/config.js';
 
 const el = {
@@ -46,6 +47,9 @@ const el = {
   showSelectionBubble: document.getElementById('showSelectionBubble'),
   inlineHighlight: document.getElementById('inlineHighlight'),
   showKaraokeStrip: document.getElementById('showKaraokeStrip'),
+  collapsedBarOpacity: document.getElementById('collapsedBarOpacity'),
+  collapsedBarOpacityVal: document.getElementById('collapsedBarOpacityVal'),
+  collapsedOpacityPreview: document.getElementById('collapsedOpacityPreview'),
   enableWritingAssist: document.getElementById('enableWritingAssist'),
   speakCandidateOnHover: document.getElementById('speakCandidateOnHover'),
   echoSentenceOnPeriod: document.getElementById('echoSentenceOnPeriod'),
@@ -64,6 +68,8 @@ const OPTIONS_I18N = {
     autoSaved: '✓ Enregistrement automatique',
     savedNow: '✓ Enregistré',
     managedTitle: '🏫 Géré par votre établissement scolaire',
+    collapsedOpacityLabel: 'Opacité du bouton quand la barre est réduite',
+    collapsedOpacitySub: 'Reste discret au repos (redevient 100 % opaque au survol ou pendant la lecture)',
     echoLabel: 'Écho de phrase automatique après un point (. ! ?)',
     echoSub: "Relit immédiatement chaque phrase terminée pour repérer les mots manquants à l'oreille",
     profileTitle: '🏫 5. Partage de profil (Écoles & Orthopédagogues)',
@@ -89,6 +95,8 @@ const OPTIONS_I18N = {
     autoSaved: '✓ Auto-saved',
     savedNow: '✓ Saved',
     managedTitle: '🏫 Managed by Your School / Organization',
+    collapsedOpacityLabel: 'Collapsed bar button opacity',
+    collapsedOpacitySub: 'Stays subtle at rest (returns to 100% opacity on hover or while reading)',
     echoLabel: 'Automatic sentence echo-back on period (. ! ?)',
     echoSub: 'Immediately reads back each finished sentence so missing words are easy to catch by ear',
     profileTitle: '🏫 5. Profile Sharing (Schools & Therapists)',
@@ -220,6 +228,7 @@ function readFormSettings() {
     showSelectionBubble: el.showSelectionBubble.checked,
     inlineHighlight: el.inlineHighlight.checked,
     showKaraokeStrip: el.showKaraokeStrip.checked,
+    collapsedBarOpacity: clampCollapsedOpacity(Number(el.collapsedBarOpacity.value) / 100),
     enableWritingAssist: el.enableWritingAssist.checked,
     speakCandidateOnHover: el.speakCandidateOnHover.checked,
     echoSentenceOnPeriod: el.echoSentenceOnPeriod.checked
@@ -297,12 +306,23 @@ el.speedEn.addEventListener('input', () => {
 el.sentencePauseMs.addEventListener('input', () => {
   el.sentencePauseVal.textContent = `${el.sentencePauseMs.value} ms`;
 });
+function updateCollapsedOpacityUI(pct) {
+  const clamped = Math.min(100, Math.max(20, Math.round(Number(pct) || 55)));
+  el.collapsedBarOpacityVal.textContent = `${clamped} %`;
+  if (el.collapsedOpacityPreview) {
+    el.collapsedOpacityPreview.style.opacity = String(clamped / 100);
+  }
+}
+
 el.highlightOffsetMs.addEventListener('input', () => {
   const v = Number(el.highlightOffsetMs.value);
   el.highlightOffsetVal.textContent = `${v >= 0 ? '+' : ''}${v} ms`;
 });
+el.collapsedBarOpacity.addEventListener('input', () => {
+  updateCollapsedOpacityUI(el.collapsedBarOpacity.value);
+});
 
-[el.speedFr, el.speedEn, el.sentencePauseMs, el.highlightOffsetMs].forEach((slider) => {
+[el.speedFr, el.speedEn, el.sentencePauseMs, el.highlightOffsetMs, el.collapsedBarOpacity].forEach((slider) => {
   slider.addEventListener('change', () => persistForm(true));
 });
 
@@ -433,6 +453,9 @@ el.importProfileInput.addEventListener('change', async (e) => {
   el.showSelectionBubble.checked = s.showSelectionBubble !== false;
   el.inlineHighlight.checked = s.inlineHighlight !== false;
   el.showKaraokeStrip.checked = s.showKaraokeStrip !== false;
+  const collapsedPct = Math.round(clampCollapsedOpacity(s.collapsedBarOpacity) * 100);
+  el.collapsedBarOpacity.value = String(collapsedPct);
+  updateCollapsedOpacityUI(collapsedPct);
   el.enableWritingAssist.checked = s.enableWritingAssist !== false;
   el.speakCandidateOnHover.checked = s.speakCandidateOnHover !== false;
   el.echoSentenceOnPeriod.checked = Boolean(s.echoSentenceOnPeriod);

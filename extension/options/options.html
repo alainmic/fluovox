@@ -297,6 +297,36 @@
     .range-wrap input[type="range"] { flex: 1; accent-color: #3b82f6; }
     .range-val { font-weight: 800; color: var(--accent); min-width: 52px; text-align: right; }
 
+    .opacity-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+      flex-shrink: 0;
+    }
+    .opacity-ctrl input[type="range"] {
+      width: 120px;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+    .fab-preview {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid var(--card);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+      transition: opacity 0.14s ease;
+    }
+    .fab-preview img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      transform: scale(1.16);
+    }
+
     .hidden { display: none; }
   </style>
 </head>
@@ -516,6 +546,19 @@
           <small>Affiche la phrase en cours avec le mot suivi au-dessus de la barre</small>
         </div>
         <input type="checkbox" id="showKaraokeStrip" checked />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <span data-i18n="collapsedOpacityLabel">Opacité du bouton quand la barre est réduite</span>
+          <small data-i18n="collapsedOpacitySub">Reste discret au repos (redevient 100 % opaque au survol ou pendant la lecture)</small>
+        </div>
+        <div class="opacity-ctrl">
+          <span class="fab-preview" id="collapsedOpacityPreview" style="opacity:0.55" aria-hidden="true">
+            <img src="../icons/icon128.png" alt="" />
+          </span>
+          <input type="range" id="collapsedBarOpacity" min="20" max="100" step="5" value="55" aria-label="Opacité du bouton réduit" />
+          <span class="range-val" id="collapsedBarOpacityVal">55 %</span>
+        </div>
       </div>
     </section>
 

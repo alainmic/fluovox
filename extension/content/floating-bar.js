@@ -78,6 +78,7 @@
     showSelectionBubble: true,
     showKaraokeStrip: true,
     inlineHighlight: true,
+    collapsedBarOpacity: 0.55,
     speedFr: 1.0,
     speedEn: 0.85,
     languageMode: 'auto'
@@ -592,13 +593,17 @@
         color: #ffffff;
         box-shadow: 0 8px 22px rgba(15, 23, 42, 0.36), 0 2px 6px rgba(37, 99, 235, 0.32);
         border: 2px solid var(--fv-fab-border);
-        transition: transform 0.16s ease, box-shadow 0.16s ease;
+        opacity: var(--fv-fab-opacity, 0.55);
+        transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.18s ease;
       }
-      .mini-fab:hover {
+      .mini-fab:hover,
+      .mini-fab:focus-visible {
+        opacity: 1;
         transform: translateY(-1px) scale(1.06);
         box-shadow: 0 12px 26px rgba(15, 23, 42, 0.44), 0 3px 10px rgba(37, 99, 235, 0.45);
       }
       .mini-fab.playing {
+        opacity: 1;
         animation: fvPulse 1.4s ease-in-out infinite;
       }
       .mini-fab img {
@@ -906,6 +911,11 @@
 
     const active = state.status === 'playing' || state.status === 'paused' || state.status === 'loading';
     el.miniFab.classList.toggle('playing', state.status === 'playing');
+    const rawOpacity = Number(settings.collapsedBarOpacity);
+    const fabOpacity = Number.isFinite(rawOpacity)
+      ? Math.round(Math.min(1, Math.max(0.2, rawOpacity)) * 100) / 100
+      : 0.55;
+    el.miniFab.style.setProperty('--fv-fab-opacity', String(fabOpacity));
 
     if (state.status === 'loading') {
       el.playBtn.textContent = `⏳ ${tr('loading')}`;

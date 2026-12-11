@@ -175,6 +175,7 @@ export const DEFAULT_SETTINGS = {
   showKaraokeStrip: true,
   inlineHighlight: true,
   barMinimized: false,
+  collapsedBarOpacity: 0.55, // 0.20..1.00 opacity when floating bar is collapsed at rest
   barPosition: { right: 24, bottom: 24 },
   readerTheme: 'cream', // 'light' | 'cream' | 'dark'
   readerFont: 'lexend', // 'lexend' | 'system' | 'mono'
@@ -198,6 +199,12 @@ export function applyDocumentTheme(uiTheme = 'auto', rootEl = typeof document !=
   } else {
     rootEl.removeAttribute('data-theme');
   }
+}
+
+export function clampCollapsedOpacity(value, fallback = DEFAULT_SETTINGS.collapsedBarOpacity) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.round(Math.min(1, Math.max(0.2, num)) * 100) / 100;
 }
 
 export const SPEED_PRESETS = [0.75, 0.9, 1.0, 1.2];

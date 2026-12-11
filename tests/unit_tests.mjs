@@ -25,6 +25,7 @@ import {
   isMacPlatform,
   resolveIsDarkMode,
   applyDocumentTheme,
+  clampCollapsedOpacity,
   loadSettings,
   saveSettings,
   t
@@ -236,6 +237,11 @@ test('Config defaults, i18n copy shortcut substitution, and managed policy enfor
   assert.equal(DEFAULT_SETTINGS.speedFr, 1.0);
   assert.equal(DEFAULT_SETTINGS.speedEn, 0.85);
   assert.equal(DEFAULT_SETTINGS.uiTheme, 'auto');
+  assert.equal(DEFAULT_SETTINGS.collapsedBarOpacity, 0.55);
+  assert.equal(clampCollapsedOpacity(0.55), 0.55);
+  assert.equal(clampCollapsedOpacity(0.05), 0.2);
+  assert.equal(clampCollapsedOpacity(1.5), 1);
+  assert.equal(clampCollapsedOpacity('invalid'), 0.55);
   assert.equal(resolveIsDarkMode('dark'), true);
   assert.equal(resolveIsDarkMode('light'), false);
   const fakeRoot = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };

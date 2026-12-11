@@ -187,9 +187,14 @@ try {
   }, { timeout: 5000 });
   const stayedCollapsed = await webPage.evaluate(() => {
     const sr = document.getElementById('fluovox-root').shadowRoot;
-    return sr.getElementById('bar').classList.contains('hidden') && !sr.getElementById('miniFab').classList.contains('hidden');
+    const fab = sr.getElementById('miniFab');
+    return {
+      collapsed: sr.getElementById('bar').classList.contains('hidden') && !fab.classList.contains('hidden'),
+      opacity: parseFloat(getComputedStyle(fab).opacity)
+    };
   });
-  assert.equal(stayedCollapsed, true, 'Floating bar should stay collapsed after reload');
+  assert.equal(stayedCollapsed.collapsed, true, 'Floating bar should stay collapsed after reload');
+  assert.ok(Math.abs(stayedCollapsed.opacity - 0.55) < 0.02, `Expected default collapsed opacity ~0.55, got ${stayedCollapsed.opacity}`);
   // Restore expanded state for remaining tests
   await webPage.evaluate(() => {
     document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab').click();
@@ -284,7 +289,33 @@ try {
   await optPage.selectOption('#uiTheme', 'auto');
   await optPage.emulateMedia({ colorScheme: 'light' });
   await optPage.waitForTimeout(150);
-  console.log('  ✓ 4. Options instant auto-save, live EN/FR UI, & system dark mode verified');
+
+  // Verify collapsed bar opacity slider default, persistence, and live sync to open web tab
+  assert.equal(await optPage.inputValue('#collapsedBarOpacity'), '55');
+  await optPage.evaluate(() => {
+    const slider = document.getElementById('collapsedBarOpacity');
+    slider.value = '35';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await optPage.waitForTimeout(200);
+  assert.equal(await optPage.textContent('#collapsedBarOpacityVal'), '35 %');
+  await optPage.reload({ waitUntil: 'networkidle' });
+  assert.equal(await optPage.inputValue('#collapsedBarOpacity'), '35');
+  const syncedFabVar = await webPage.evaluate(() => {
+    const fab = document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab');
+    return fab.style.getPropertyValue('--fv-fab-opacity');
+  });
+  assert.equal(syncedFabVar, '0.35', `Expected live synced collapsed opacity 0.35, got ${syncedFabVar}`);
+  // Restore default 55%
+  await optPage.evaluate(() => {
+    const slider = document.getElementById('collapsedBarOpacity');
+    slider.value = '55';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await optPage.waitForTimeout(150);
+  console.log('  ✓ 4. Options instant auto-save, live EN/FR UI, dark mode, & collapsed opacity verified');
 
   // 5. Side Panel Writing Pad (FR homophones)
   const spPage = await context.newPage();
