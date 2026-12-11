@@ -249,6 +249,10 @@ test('Config defaults, i18n copy shortcut substitution, and managed policy enfor
   assert.equal(fakeRoot.attrs['data-theme'], 'dark');
   applyDocumentTheme('auto', fakeRoot);
   assert.equal(fakeRoot.attrs['data-theme'], undefined);
+  applyDocumentTheme('auto', fakeRoot, true);
+  assert.equal(fakeRoot.attrs['data-theme'], 'dark');
+  applyDocumentTheme('light', fakeRoot, true);
+  assert.equal(fakeRoot.attrs['data-theme'], 'light');
   assert.ok(AZURE_VOICES.fr.some((v) => v.id === 'fr-CA-SylvieNeural' && v.locale === 'fr-CA'));
 
   const keys = getPlatformShortcuts();

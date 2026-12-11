@@ -15,6 +15,20 @@ const kbdQuick = document.getElementById('kbdQuick');
 const kbdGlobal = document.getElementById('kbdGlobal');
 
 let activeTab = null;
+let currentUiTheme = 'auto';
+let cachedSystemDark = null;
+
+function applyPopupTheme() {
+  applyDocumentTheme(currentUiTheme, document.documentElement, cachedSystemDark);
+}
+
+try {
+  window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+    applyPopupTheme();
+  });
+} catch {
+  // ignore
+}
 
 function applyPopupLanguage(lang, keys) {
   const isEn = lang === 'en';
@@ -39,16 +53,22 @@ async function init() {
   // Fast <1ms local hydrate so theme, language, and writing-helper switch render
   // in their exact saved state on the very first frame (zero delay, zero animation).
   try {
-    const stored = await chrome.storage.local.get('liseurSettings');
+    const stored = await chrome.storage.local.get(['liseurSettings', 'fluovoxSystemDark']);
     const local = stored?.liseurSettings;
+    if (typeof stored?.fluovoxSystemDark === 'boolean') {
+      cachedSystemDark = stored.fluovoxSystemDark;
+    }
     if (local && typeof local === 'object') {
-      applyDocumentTheme(local.uiTheme || 'auto');
+      currentUiTheme = local.uiTheme || 'auto';
+      applyPopupTheme();
       applyPopupLanguage(local.uiLanguage || 'fr', keys);
       writingAssistToggle.checked = local.enableWritingAssist !== false;
     } else {
+      applyPopupTheme();
       writingAssistToggle.checked = true;
     }
   } catch {
+    applyPopupTheme();
     writingAssistToggle.checked = true;
   }
   writingToggleRow.classList.add('ready');
@@ -59,7 +79,23 @@ async function init() {
   ]);
   activeTab = tab || null;
 
-  applyDocumentTheme(settings.uiTheme || 'auto');
+  currentUiTheme = settings.uiTheme || 'auto';
+  applyPopupTheme();
+
+  // On Android Desktop / GoogleBook, Chrome's extension popup window sometimes fails to
+  // propagate prefers-color-scheme: dark even when regular tabs report dark mode.
+  // Live-verify against the active tab so the popup always matches the true system theme.
+  if (currentUiTheme === 'auto' && activeTab?.id != null) {
+    chrome.tabs.sendMessage(activeTab.id, { type: 'LISEUR_GET_SYSTEM_THEME' })
+      .then((res) => {
+        if (res?.ok && typeof res.dark === 'boolean') {
+          cachedSystemDark = res.dark;
+          chrome.storage.local.set({ fluovoxSystemDark: res.dark }).catch?.(() => {});
+          applyPopupTheme();
+        }
+      })
+      .catch(() => {});
+  }
   const isEn = settings.uiLanguage === 'en';
   applyPopupLanguage(settings.uiLanguage, keys);
 

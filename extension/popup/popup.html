@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
+  <meta name="color-scheme" content="light dark" />
   <title>Fluovox</title>
   <style>
     :root {
@@ -30,6 +31,7 @@
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
+        color-scheme: dark;
         --bg: #0f172a;
         --surface: #1e293b;
         --surface-hover: #273549;
@@ -80,6 +82,9 @@
     :root[data-theme="light"] { color-scheme: light; }
 
     * { box-sizing: border-box; }
+    html {
+      background: var(--bg);
+    }
     body {
       margin: 0;
       width: 300px;

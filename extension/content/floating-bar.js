@@ -1241,8 +1241,14 @@
   });
 
   // --- Listen to Background State & Word Ticks ---
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg) return;
+
+    if (msg.type === 'LISEUR_GET_SYSTEM_THEME') {
+      const dark = Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      sendResponse({ ok: true, dark });
+      return;
+    }
 
     if (msg.type === 'LISEUR_STATE_UPDATE' && msg.state) {
       state = { ...state, ...msg.state };
@@ -1277,6 +1283,21 @@
     clearInlineHighlights();
     host.remove();
   };
+
+  // Sync observed system color-scheme so extension popup/sidepanel match even if
+  // Chrome's popup host doesn't forward prefers-color-scheme: dark (e.g. Android Desktop).
+  try {
+    const darkMql = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (darkMql && typeof chrome !== 'undefined' && chrome.storage?.local?.set) {
+      const syncDark = (isDark) => {
+        chrome.storage.local.set({ fluovoxSystemDark: Boolean(isDark) }).catch?.(() => {});
+      };
+      syncDark(darkMql.matches);
+      darkMql.addEventListener?.('change', (e) => syncDark(e.matches), { signal: listenerAbort.signal });
+    }
+  } catch {
+    // ignore
+  }
 
   // Fast local hydrate (<1ms) so collapsed state & position render immediately with zero flash
   if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {

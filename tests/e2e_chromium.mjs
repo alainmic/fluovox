@@ -384,7 +384,18 @@ try {
   await popupPage.click('#writingToggleRow');
   await popupPage.waitForTimeout(150);
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
-  console.log('  ✓ 7. Toolbar Popup + instant inline writing helper ON/OFF toggle verified');
+
+  // Verify popup dark mode works both via native prefers-color-scheme AND via tab-synced fallback (GoogleBook/Android Chrome)
+  await popupPage.emulateMedia({ colorScheme: 'dark' });
+  const popupDarkNative = await popupPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(popupDarkNative, 'rgb(15, 23, 42)', `Popup should render dark with native dark media, got ${popupDarkNative}`);
+  await popupPage.emulateMedia({ colorScheme: 'light' });
+  await sw.evaluate(() => chrome.storage.local.set({ fluovoxSystemDark: true }));
+  await popupPage.reload({ waitUntil: 'networkidle' });
+  const popupDarkFallback = await popupPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(popupDarkFallback, 'rgb(15, 23, 42)', `Popup should render dark via tab-synced fluovoxSystemDark fallback, got ${popupDarkFallback}`);
+  await sw.evaluate(() => chrome.storage.local.set({ fluovoxSystemDark: false }));
+  console.log('  ✓ 7. Toolbar Popup + writing toggle + native/tab-synced dark mode verified');
 
   // 8. Offscreen Document MV3 CSP + Vendored SDKs
   const offPage = await context.newPage();

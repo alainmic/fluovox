@@ -192,12 +192,37 @@ export function resolveIsDarkMode(uiTheme = 'auto') {
   }
 }
 
-export function applyDocumentTheme(uiTheme = 'auto', rootEl = typeof document !== 'undefined' ? document.documentElement : null) {
+export function applyDocumentTheme(
+  uiTheme = 'auto',
+  rootEl = typeof document !== 'undefined' ? document.documentElement : null,
+  systemDarkFallback = null
+) {
   if (!rootEl) return;
   if (uiTheme === 'dark' || uiTheme === 'light') {
     rootEl.setAttribute('data-theme', uiTheme);
+    return;
+  }
+  const localDark = resolveIsDarkMode('auto');
+  if (!localDark && systemDarkFallback === true) {
+    rootEl.setAttribute('data-theme', 'dark');
   } else {
     rootEl.removeAttribute('data-theme');
+  }
+}
+
+export function syncSystemDarkPreference() {
+  try {
+    if (typeof window === 'undefined' || !window.matchMedia || typeof chrome === 'undefined' || !chrome.storage?.local?.set) {
+      return;
+    }
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const write = (isDark) => {
+      chrome.storage.local.set({ fluovoxSystemDark: Boolean(isDark) }).catch?.(() => {});
+    };
+    write(mql.matches);
+    mql.addEventListener?.('change', (e) => write(e.matches));
+  } catch {
+    // ignore
   }
 }
 

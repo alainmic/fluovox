@@ -454,14 +454,24 @@ chrome.runtime.onMessage.addListener((msg) => {
     updateHighlight(msg.sentenceIndex, msg.wordIndex);
   } else if (msg?.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
     settings = { ...settings, ...msg.settings };
-    applyDocumentTheme(settings.uiTheme || 'auto');
+    applyDocumentTheme(settings.uiTheme || 'auto', document.documentElement, cachedSystemDark);
   }
 });
 
+let cachedSystemDark = null;
+
 // Boot
 (async function init() {
+  try {
+    const stored = await chrome.storage.local.get('fluovoxSystemDark');
+    if (typeof stored?.fluovoxSystemDark === 'boolean') {
+      cachedSystemDark = stored.fluovoxSystemDark;
+    }
+  } catch {
+    // ignore
+  }
   settings = await loadSettings();
-  applyDocumentTheme(settings.uiTheme || 'auto');
+  applyDocumentTheme(settings.uiTheme || 'auto', document.documentElement, cachedSystemDark);
   el.echoCheck.checked = Boolean(settings.echoSentenceOnPeriod);
   const isEn = settings.uiLanguage === 'en';
   if (isEn) {

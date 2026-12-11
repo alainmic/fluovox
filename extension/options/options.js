@@ -5,6 +5,7 @@ import {
   loadSettings,
   saveSettings,
   applyDocumentTheme,
+  syncSystemDarkPreference,
   clampCollapsedOpacity
 } from '../shared/config.js';
 
@@ -417,6 +418,7 @@ el.importProfileInput.addEventListener('change', async (e) => {
 
 // --- Boot ---
 (async function init() {
+  syncSystemDarkPreference();
   populateSelect(el.azureRegion, AZURE_REGIONS);
   populateSelect(el.azureVoiceFr, AZURE_VOICES.fr);
   populateSelect(el.azureVoiceEn, AZURE_VOICES.en);

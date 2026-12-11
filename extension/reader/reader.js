@@ -1,6 +1,6 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { splitIntoSentences } from '../shared/text-cleaner.js';
-import { loadSettings, saveSettings, resolveIsDarkMode } from '../shared/config.js';
+import { loadSettings, saveSettings, resolveIsDarkMode, syncSystemDarkPreference } from '../shared/config.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdfjs/pdf.worker.min.mjs');
 
@@ -444,6 +444,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 // Boot
 (async function init() {
+  syncSystemDarkPreference();
   const settings = await loadSettings();
   const initialTheme = settings._userSetReaderTheme
     ? (settings.readerTheme || 'cream')
