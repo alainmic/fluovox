@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Run Chrome Web Store & structural checks (86 checks)
+      - name: Run Chrome Web Store & structural checks
         run: python3 tests/verify_extension.py
 
       - name: Run unit tests with V8 coverage

@@ -139,7 +139,20 @@ try {
   await webPage.waitForSelector('#fluovox-root', { state: 'attached', timeout: 8000 });
   await webPage.waitForSelector('#fluovox-writing-root', { state: 'attached', timeout: 8000 });
 
-  // Cycle speed preset & language mode & minimize/expand floating bar
+  // Helper to wait cleanly for a persisted liseurSettings field in chrome.storage.local
+  const waitForSetting = async (key, expected) => {
+    const ok = await sw.evaluate(async ({ k, exp }) => {
+      for (let i = 0; i < 60; i++) {
+        const res = await chrome.storage.local.get('liseurSettings');
+        if (res?.liseurSettings?.[k] === exp) return true;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return false;
+    }, { k: key, exp: expected });
+    assert.equal(ok, true, `Timed out waiting for liseurSettings.${key} === ${JSON.stringify(expected)}`);
+  };
+
+  // Cycle speed preset, language mode, and collapse floating bar (single monotonic transition)
   const barChecks = await webPage.evaluate(() => {
     const sr = document.getElementById('fluovox-root').shadowRoot;
     const speedVal = sr.getElementById('speedVal');
@@ -152,33 +165,15 @@ try {
     langBtn.click();
     const afterLang = langBtn.textContent;
     minBtn.click();
-    const fabShown = !miniFab.classList.contains('hidden');
-    miniFab.click();
-    const barRestored = !sr.getElementById('bar').classList.contains('hidden');
-    return { beforeSpeed, afterSpeed, afterLang, fabShown, barRestored };
+    const fabShown = !miniFab.classList.contains('hidden') && sr.getElementById('bar').classList.contains('hidden');
+    return { beforeSpeed, afterSpeed, afterLang, fabShown };
   });
   assert.notEqual(barChecks.beforeSpeed, barChecks.afterSpeed);
   assert.ok(barChecks.afterLang.includes('FR-QC'));
   assert.equal(barChecks.fabShown, true);
-  assert.equal(barChecks.barRestored, true);
 
-  // Verify collapsed floating bar state persists across page reload!
-  await webPage.evaluate(() => {
-    document.getElementById('fluovox-root').shadowRoot.getElementById('minBtn').click();
-  });
-  await webPage.waitForFunction(async () => {
-    const sr = document.getElementById('fluovox-root')?.shadowRoot;
-    return sr?.getElementById('bar')?.classList.contains('hidden');
-  }, { timeout: 5000 });
-  // Wait until background confirms barMinimized is persisted before reloading
-  await sw.evaluate(async () => {
-    for (let i = 0; i < 40; i++) {
-      const res = await chrome.storage.local.get('liseurSettings');
-      if (res?.liseurSettings?.barMinimized === true) return true;
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    return false;
-  });
+  // Wait until background confirms barMinimized=true is persisted, then verify reload persistence
+  await waitForSetting('barMinimized', true);
   await webPage.reload({ waitUntil: 'networkidle' });
   await webPage.waitForSelector('#fluovox-root', { state: 'attached', timeout: 8000 });
   await webPage.waitForFunction(() => {
@@ -195,18 +190,15 @@ try {
   });
   assert.equal(stayedCollapsed.collapsed, true, 'Floating bar should stay collapsed after reload');
   assert.ok(Math.abs(stayedCollapsed.opacity - 0.55) < 0.02, `Expected default collapsed opacity ~0.55, got ${stayedCollapsed.opacity}`);
-  // Restore expanded state for remaining tests
-  await webPage.evaluate(() => {
-    document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab').click();
+
+  // Expand back to full bar and confirm barMinimized=false persists cleanly
+  const barRestored = await webPage.evaluate(() => {
+    const sr = document.getElementById('fluovox-root').shadowRoot;
+    sr.getElementById('miniFab').click();
+    return !sr.getElementById('bar').classList.contains('hidden');
   });
-  await sw.evaluate(async () => {
-    for (let i = 0; i < 40; i++) {
-      const res = await chrome.storage.local.get('liseurSettings');
-      if (res?.liseurSettings?.barMinimized === false) return true;
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    return false;
-  });
+  assert.equal(barRestored, true);
+  await waitForSetting('barMinimized', false);
   console.log(`  ✓ 2. Floating bar controls & collapsed-state reload persistence verified (speed ${barChecks.beforeSpeed} -> ${barChecks.afterSpeed})`);
 
   // Reset language mode back to 'auto' via clicks & verify GoogleBook/Android empty-e.code shortcuts
@@ -298,15 +290,14 @@ try {
     slider.dispatchEvent(new Event('input', { bubbles: true }));
     slider.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await optPage.waitForTimeout(200);
+  await waitForSetting('collapsedBarOpacity', 0.35);
   assert.equal(await optPage.textContent('#collapsedBarOpacityVal'), '35 %');
   await optPage.reload({ waitUntil: 'networkidle' });
   assert.equal(await optPage.inputValue('#collapsedBarOpacity'), '35');
-  const syncedFabVar = await webPage.evaluate(() => {
-    const fab = document.getElementById('fluovox-root').shadowRoot.getElementById('miniFab');
-    return fab.style.getPropertyValue('--fv-fab-opacity');
-  });
-  assert.equal(syncedFabVar, '0.35', `Expected live synced collapsed opacity 0.35, got ${syncedFabVar}`);
+  await webPage.waitForFunction(() => {
+    const fab = document.getElementById('fluovox-root')?.shadowRoot?.getElementById('miniFab');
+    return fab?.style.getPropertyValue('--fv-fab-opacity') === '0.35';
+  }, { timeout: 5000 });
   // Restore default 55%
   await optPage.evaluate(() => {
     const slider = document.getElementById('collapsedBarOpacity');
@@ -314,7 +305,7 @@ try {
     slider.dispatchEvent(new Event('input', { bubbles: true }));
     slider.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await optPage.waitForTimeout(150);
+  await waitForSetting('collapsedBarOpacity', 0.55);
   console.log('  ✓ 4. Options instant auto-save, live EN/FR UI, dark mode, & collapsed opacity verified');
 
   // 5. Side Panel Writing Pad (FR homophones)
@@ -357,7 +348,7 @@ try {
   });
   assert.equal(noOpenAnimOn, true, 'Writing toggle should never animate on popup open when ON');
   await popupPage.click('#writingToggleRow');
-  await popupPage.waitForTimeout(250);
+  await waitForSetting('enableWritingAssist', false);
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
   await popupPage.reload({ waitUntil: 'networkidle' });
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), false);
@@ -382,7 +373,7 @@ try {
   // Re-enable from popup cleanly
   await popupPage.bringToFront();
   await popupPage.click('#writingToggleRow');
-  await popupPage.waitForTimeout(150);
+  await waitForSetting('enableWritingAssist', true);
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
 
   // Verify popup dark mode works both via native prefers-color-scheme AND via tab-synced fallback (GoogleBook/Android Chrome)
