@@ -586,32 +586,36 @@
         width: 46px;
         height: 46px;
         padding: 0;
+        overflow: hidden;
         border-radius: 999px;
-        background: linear-gradient(135deg, #38bdf8 0%, #2563eb 42%, #4338ca 100%);
+        background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%);
         color: #ffffff;
-        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.36), 0 2px 6px rgba(37, 99, 235, 0.32);
         border: 2px solid var(--fv-fab-border);
         transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
       .mini-fab:hover {
         transform: translateY(-1px) scale(1.06);
-        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.44), 0 3px 10px rgba(37, 99, 235, 0.45);
       }
       .mini-fab.playing {
-        box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.34), 0 8px 22px rgba(37, 99, 235, 0.52);
+        animation: fvPulse 1.4s ease-in-out infinite;
       }
-      .mini-fab svg {
-        width: 24px;
-        height: 24px;
+      .mini-fab img {
+        width: 100%;
+        height: 100%;
         display: block;
+        object-fit: cover;
+        transform: scale(1.16);
+        pointer-events: none;
       }
-      .mini-fab.playing .fv-w1 { animation: fvWave 0.9s ease-in-out infinite; transform-origin: center; }
-      .mini-fab.playing .fv-w2 { animation: fvWave 0.75s ease-in-out 0.15s infinite; transform-origin: center; }
-      .mini-fab.playing .fv-w3 { animation: fvWave 0.85s ease-in-out 0.3s infinite; transform-origin: center; }
-      .mini-fab.playing .fv-w4 { animation: fvWave 0.7s ease-in-out 0.45s infinite; transform-origin: center; }
-      @keyframes fvWave {
-        0%, 100% { transform: scaleY(1); }
-        50% { transform: scaleY(0.62); }
+      @keyframes fvPulse {
+        0%, 100% {
+          box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55), 0 8px 22px rgba(37, 99, 235, 0.48);
+        }
+        50% {
+          box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.18), 0 8px 24px rgba(37, 99, 235, 0.55);
+        }
       }
       .mini-fab.hidden { display: none; }
       .bar.hidden { display: none; }
@@ -693,12 +697,7 @@
       </div>
 
       <button class="mini-fab hidden" id="miniFab" title="Ouvrir Fluovox" aria-label="Fluovox">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <rect class="fv-w1" x="4" y="11" width="4" height="10" rx="2" fill="#ffffff" fill-opacity="0.92"/>
-          <rect class="fv-w2" x="10.5" y="6.5" width="4" height="19" rx="2" fill="#ffffff"/>
-          <rect class="fv-w3" x="17" y="4" width="4.5" height="24" rx="2.25" fill="#facc15"/>
-          <rect class="fv-w4" x="24" y="9" width="4" height="14" rx="2" fill="#ffffff" fill-opacity="0.95"/>
-        </svg>
+        <img id="miniFabImg" alt="" />
       </button>
     </div>
   `;
@@ -710,6 +709,7 @@
     dock: shadow.getElementById('dock'),
     bar: shadow.getElementById('bar'),
     miniFab: shadow.getElementById('miniFab'),
+    miniFabImg: shadow.getElementById('miniFabImg'),
     dragHandle: shadow.getElementById('dragHandle'),
     playBtn: shadow.getElementById('playBtn'),
     stopBtn: shadow.getElementById('stopBtn'),
@@ -731,6 +731,10 @@
     selReadBtn: shadow.getElementById('selReadBtn'),
     selReaderBtn: shadow.getElementById('selReaderBtn')
   };
+
+  if (el.miniFabImg && typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
+    el.miniFabImg.src = chrome.runtime.getURL('icons/icon128.png');
+  }
 
   function tr(key) {
     const dict = STRINGS[settings.uiLanguage] || STRINGS.fr;
