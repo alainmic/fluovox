@@ -352,13 +352,45 @@ try {
   await readerPage.waitForSelector('.pdf-page-slot[data-page="1"] .textLayer span', { timeout: 8000 });
   const visualPdfInfo = await readerPage.evaluate(() => {
     const canvas = document.querySelector('.pdf-page-slot[data-page="1"] canvas');
-    const text = [...document.querySelectorAll('.pdf-page-slot[data-page="1"] .textLayer span')]
-      .map((s) => s.textContent)
-      .join(' ');
-    return { w: canvas?.width || 0, h: canvas?.height || 0, text };
+    const tl = document.querySelector('.pdf-page-slot[data-page="1"] .textLayer');
+    const spans = [...(tl?.querySelectorAll('span') || [])];
+    const firstSpan = spans.find((s) => (s.textContent || '').trim().length >= 10);
+    const r = firstSpan?.getBoundingClientRect();
+    return {
+      w: canvas?.width || 0,
+      h: canvas?.height || 0,
+      hasEndOfContent: Boolean(tl?.querySelector('.endOfContent')),
+      cursor: tl ? getComputedStyle(tl).cursor : '',
+      firstRect: r ? { left: r.left, right: r.right, top: r.top, height: r.height } : null,
+      text: spans.map((s) => s.textContent).join(' ')
+    };
   });
   assert.ok(visualPdfInfo.w > 200 && visualPdfInfo.h > 200, `Expected rendered PDF canvas, got ${visualPdfInfo.w}x${visualPdfInfo.h}`);
   assert.ok(visualPdfInfo.text.includes('Whales travel thousands'), `Expected PDF TextLayer text, got: ${visualPdfInfo.text}`);
+  assert.equal(visualPdfInfo.hasEndOfContent, true, 'PDF TextLayer must include .endOfContent selection stabilizer');
+  assert.equal(visualPdfInfo.cursor, 'text', 'PDF TextLayer must keep cursor: text for smooth drag selection');
+
+  // Verify real mouse drag-selection inside PDF TextLayer shows selection bubble without triggering Click-to-Read,
+  // and clicking #playBtn preserves selection and highlights the selected passage!
+  assert.ok(visualPdfInfo.firstRect, 'Expected measurable span rect in PDF TextLayer');
+  const dragY = visualPdfInfo.firstRect.top + visualPdfInfo.firstRect.height / 2;
+  await readerPage.mouse.move(visualPdfInfo.firstRect.left + 4, dragY);
+  await readerPage.mouse.down();
+  await readerPage.mouse.move(visualPdfInfo.firstRect.right + 12, dragY, { steps: 6 });
+  await readerPage.mouse.up();
+  await readerPage.waitForTimeout(80);
+  const dragSelState = await readerPage.evaluate(() => ({
+    sel: (window.getSelection()?.toString() || '').trim(),
+    bubble: document.getElementById('pdfSelBubble')?.classList.contains('show'),
+    hlCount: document.querySelectorAll('.pdf-hl-sent').length
+  }));
+  assert.ok(dragSelState.sel.length >= 6, `Expected PDF drag selection text, got "${dragSelState.sel}"`);
+  assert.equal(dragSelState.bubble, true, 'Expected floating selection bubble after PDF drag');
+  assert.equal(dragSelState.hlCount, 0, 'Drag selection must not accidentally trigger Click-to-Read');
+  await readerPage.click('#playBtn');
+  await readerPage.waitForSelector('.pdf-hl-sent', { timeout: 5000 });
+  await readerPage.click('#stopBtn').catch(() => {});
+
   await readerPage.click('#zoomInBtn');
   await readerPage.click('#viewModeBtn'); // Switch to Calm Text mode for current page
   await readerPage.waitForSelector('#docCard.show .sent', { timeout: 8000 });

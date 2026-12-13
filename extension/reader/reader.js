@@ -3,7 +3,11 @@ import { splitIntoSentences } from '../shared/text-cleaner.js';
 import {
   extractSpatialBlocks,
   mapSentencesToWordBoxes,
-  findBlockAtPoint
+  findBlockAtPoint,
+  orderTextContentSpatially,
+  extractMarginPageNumber,
+  parsePrintedToc,
+  computePrintedPageOffset
 } from '../shared/pdf-layout.js';
 import { loadSettings, saveSettings, resolveIsDarkMode, syncSystemDarkPreference } from '../shared/config.js';
 
@@ -120,8 +124,12 @@ let searchSeq = 0;
 let searchMatches = []; // Array<pageNum>
 let searchMatchIdx = -1;
 
-// Selection state inside PDF viewer
-let pendingPdfSelection = null; // { pageNum, text }
+// Selection & outline state inside PDF viewer
+let pendingPdfSelection = null; // { pageNum, text, selPdfRect }
+let activeTextDrag = null; // { pageNum, textLayerEl, hoverBox, downX, downY, moved }
+let outlineEntries = []; // Array<{ btn, pdfPage, printedPage, level }>
+let printedPageOffset = 0; // pdfPage = printedPage + printedPageOffset
+let outlineLoadSeq = 0;
 
 let state = {
   status: 'idle',
@@ -247,6 +255,10 @@ function cleanupPdfViewer() {
   el.pdfPages.innerHTML = '';
   el.thumbList.innerHTML = '';
   el.outlineList.innerHTML = '';
+  outlineEntries = [];
+  printedPageOffset = 0;
+  outlineLoadSeq++;
+  activeTextDrag = null;
   searchMatches = [];
   searchMatchIdx = -1;
   el.pdfSearchStatus.textContent = '';
@@ -277,8 +289,23 @@ function updatePageNavUI() {
     th.cardEl.classList.toggle('active', pno === currentPage);
   }
   const activeThumb = thumbSlots.get(currentPage);
-  if (activeThumb && !el.pdfSidebar.classList.contains('collapsed')) {
+  if (activeThumb && !el.pdfSidebar.classList.contains('collapsed') && el.thumbList.style.display !== 'none') {
     activeThumb.cardEl.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Highlight active chapter/section in the Chapitres tab
+  if (outlineEntries.length) {
+    let activeEntry = null;
+    for (const item of outlineEntries) {
+      if (item.pdfPage <= currentPage) activeEntry = item;
+      else break;
+    }
+    for (const item of outlineEntries) {
+      item.btn.classList.toggle('active', item === activeEntry);
+    }
+    if (activeEntry && !el.pdfSidebar.classList.contains('collapsed') && el.outlineList.style.display !== 'none') {
+      activeEntry.btn.scrollIntoView({ block: 'nearest' });
+    }
   }
 }
 
@@ -379,10 +406,11 @@ async function renderPdfPage(pageNum) {
     const meta = await ensurePageMetadata(pageNum);
     const tcForLayer = meta.textContent || (await page.getTextContent());
     delete meta.textContent;
+    const orderedTc = orderTextContentSpatially(tcForLayer, unscaled.width, unscaled.height);
 
     wirePageInteractions(pageNum, entry);
     const tl = new pdfjsLib.TextLayer({
-      textContentSource: tcForLayer,
+      textContentSource: orderedTc,
       container: textLayerEl,
       viewport
     });
@@ -395,7 +423,15 @@ async function renderPdfPage(pageNum) {
     };
     entry.renderTask = page.render(renderContext);
 
-    await Promise.all([tl.render(), entry.renderTask.promise]);
+    await Promise.all([
+      tl.render().then(() => {
+        // Official PDF.js selection stabilizer: prevents dragging over whitespace/margins from collapsing selection
+        const endOfContent = document.createElement('div');
+        endOfContent.className = 'endOfContent';
+        textLayerEl.appendChild(endOfContent);
+      }),
+      entry.renderTask.promise
+    ]);
     entry.renderTask = null;
     entry.rendered = true;
     entry.slotEl.setAttribute('data-rendered', '1');
@@ -421,8 +457,26 @@ function wirePageInteractions(pageNum, entry) {
   const { textLayerEl, hoverBox } = entry;
   if (!textLayerEl) return;
 
+  textLayerEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    // Enable PDF.js .endOfContent stabilizer during drag so whitespace never collapses selection
+    textLayerEl.classList.add('selecting');
+    activeTextDrag = {
+      pageNum,
+      textLayerEl,
+      hoverBox,
+      downX: e.clientX,
+      downY: e.clientY,
+      moved: false
+    };
+  });
+
   textLayerEl.addEventListener('mousemove', (e) => {
     if (!clickToRead || !hoverBox) return;
+    if (activeTextDrag) {
+      hoverBox.style.display = 'none';
+      return;
+    }
     const selTxt = (window.getSelection()?.toString() || '').trim();
     if (selTxt.length >= 2) {
       hoverBox.style.display = 'none';
@@ -448,39 +502,95 @@ function wirePageInteractions(pageNum, entry) {
   textLayerEl.addEventListener('mouseleave', () => {
     if (hoverBox) hoverBox.style.display = 'none';
   });
-
-  textLayerEl.addEventListener('mouseup', (e) => {
-    // Give browser 10ms to finalize selection range
-    setTimeout(() => {
-      const sel = window.getSelection();
-      const txt = (sel?.toString() || '').trim();
-      if (txt.length >= 2 && sel.rangeCount > 0) {
-        const rangeRect = sel.getRangeAt(0).getBoundingClientRect();
-        if (rangeRect.width > 0 || rangeRect.height > 0) {
-          pendingPdfSelection = { pageNum, text: txt };
-          showPdfSelectionBubble(rangeRect);
-          return;
-        }
-      }
-      hidePdfSelectionBubble();
-      if (!clickToRead || e.button !== 0) return;
-
-      const meta = pageMetaCache.get(pageNum);
-      if (!meta?.blocks?.length) return;
-      const rect = textLayerEl.getBoundingClientRect();
-      const pdfX = (e.clientX - rect.left) / pdfScale;
-      const pdfY = (e.clientY - rect.top) / pdfScale;
-      const blk = findBlockAtPoint(meta.blocks, pdfX, pdfY, 8);
-      if (blk) {
-        startPdfReadingFromBlock(pageNum, blk.id, { pdfX, pdfY });
-      }
-    }, 10);
-  });
 }
 
+// Track drag distance & finalize selection globally (so releasing outside page margins still works cleanly!)
+window.addEventListener('mousemove', (e) => {
+  if (!activeTextDrag) return;
+  const dist = Math.hypot(e.clientX - activeTextDrag.downX, e.clientY - activeTextDrag.downY);
+  if (dist >= 5) {
+    activeTextDrag.moved = true;
+    if (activeTextDrag.hoverBox) activeTextDrag.hoverBox.style.display = 'none';
+  }
+});
+
+function capturePdfSelectionFromWindow(fallbackPageNum) {
+  const sel = window.getSelection();
+  const txt = (sel?.toString() || '').replace(/\s+/g, ' ').trim();
+  if (txt.length < 2 || !sel || sel.rangeCount === 0) return null;
+
+  const range = sel.getRangeAt(0);
+  const startEl =
+    range.startContainer.nodeType === 1
+      ? range.startContainer
+      : range.startContainer.parentElement;
+  const slotEl = startEl?.closest?.('.pdf-page-slot');
+  if (!slotEl) return null;
+
+  const pageNum = Number(slotEl.dataset.page) || fallbackPageNum;
+  const rangeRect = range.getBoundingClientRect();
+  if (rangeRect.width <= 0 && rangeRect.height <= 0) return null;
+
+  const entry = pageSlots.get(pageNum);
+  let selPdfRect = null;
+  if (entry?.textLayerEl) {
+    const tlRect = entry.textLayerEl.getBoundingClientRect();
+    selPdfRect = {
+      x: (rangeRect.left - tlRect.left) / pdfScale,
+      y: (rangeRect.top - tlRect.top) / pdfScale,
+      w: rangeRect.width / pdfScale,
+      h: rangeRect.height / pdfScale
+    };
+  }
+  return { pageNum, text: txt, rangeRect, selPdfRect };
+}
+
+window.addEventListener('mouseup', (e) => {
+  if (!activeTextDrag) return;
+  const drag = activeTextDrag;
+  activeTextDrag = null;
+  drag.textLayerEl?.classList.remove('selecting');
+
+  const releaseX = e.clientX;
+  const releaseY = e.clientY;
+  const dist = Math.hypot(releaseX - drag.downX, releaseY - drag.downY);
+  const wasDrag = drag.moved || dist >= 6;
+  const isMultiClick = e.detail >= 2;
+  const targetInLayer = drag.textLayerEl?.contains(e.target);
+
+  // Let Chromium finalize selection range on the next tick
+  setTimeout(() => {
+    const captured = capturePdfSelectionFromWindow(drag.pageNum);
+    if (captured) {
+      pendingPdfSelection = {
+        pageNum: captured.pageNum,
+        text: captured.text,
+        selPdfRect: captured.selPdfRect
+      };
+      showPdfSelectionBubble(captured.rangeRect);
+      return;
+    }
+
+    hidePdfSelectionBubble();
+    // NEVER trigger Click-to-Read after a drag or double/triple-click!
+    if (wasDrag || isMultiClick || !clickToRead || e.button !== 0 || !targetInLayer) return;
+
+    const meta = pageMetaCache.get(drag.pageNum);
+    if (!meta?.blocks?.length) return;
+    const rect = drag.textLayerEl.getBoundingClientRect();
+    const pdfX = (releaseX - rect.left) / pdfScale;
+    const pdfY = (releaseY - rect.top) / pdfScale;
+    const blk = findBlockAtPoint(meta.blocks, pdfX, pdfY, 8);
+    if (blk) {
+      startPdfReadingFromBlock(drag.pageNum, blk.id, { pdfX, pdfY });
+    }
+  }, 10);
+});
+
 function showPdfSelectionBubble(rangeRect) {
-  const top = Math.max(56, rangeRect.top - 42);
-  const left = Math.min(window.innerWidth - 170, Math.max(12, rangeRect.left + rangeRect.width / 2 - 72));
+  const preferAbove = rangeRect.top - 48 >= 92;
+  const top = preferAbove ? rangeRect.top - 44 : Math.min(window.innerHeight - 48, rangeRect.bottom + 8);
+  const left = Math.min(window.innerWidth - 180, Math.max(12, rangeRect.left + rangeRect.width / 2 - 78));
   el.pdfSelBubble.style.top = `${top}px`;
   el.pdfSelBubble.style.left = `${left}px`;
   el.pdfSelBubble.classList.add('show');
@@ -555,42 +665,136 @@ async function renderThumbnail(pageNum) {
 }
 
 async function buildOutlineTree() {
+  const seq = ++outlineLoadSeq;
   el.outlineList.innerHTML = '';
-  try {
-    const outline = await pdfDoc.getOutline();
-    if (!outline || !outline.length) {
-      const empty = document.createElement('div');
-      empty.className = 'outline-empty';
-      empty.textContent = isEn()
-        ? 'This PDF has no embedded chapter bookmarks. Use the Pages thumbnails, page jumper, or 🔍 Search above to jump straight to any chapter or printed page.'
-        : 'Ce PDF ne contient pas de signets de chapitres intégrés. Utilise les miniatures « Pages », le numéro de page ou la recherche 🔍 ci-dessus pour trouver un chapitre.';
-      el.outlineList.appendChild(empty);
-      return;
+  outlineEntries = [];
+  printedPageOffset = 0;
+
+  const appendOutlineButton = (title, pdfPage, level = 0, printedPage = null) => {
+    const btn = document.createElement('button');
+    btn.className = `outline-item level-${Math.min(1, level)}`;
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'outline-title';
+    titleSpan.textContent = title || 'Section';
+    btn.appendChild(titleSpan);
+
+    if (printedPage !== null || pdfPage !== null) {
+      const pgSpan = document.createElement('span');
+      pgSpan.className = 'outline-pg';
+      pgSpan.textContent = printedPage !== null ? `p. ${printedPage}` : `${pdfPage}`;
+      btn.appendChild(pgSpan);
     }
 
-    const addItems = (items, depth = 0) => {
-      for (const item of items) {
-        const btn = document.createElement('button');
-        btn.className = 'outline-item';
-        btn.style.paddingLeft = `${8 + Math.min(3, depth) * 14}px`;
-        btn.textContent = item.title || 'Section';
-        btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
+      if (pdfPage !== null) goToPage(pdfPage);
+    });
+    el.outlineList.appendChild(btn);
+    if (pdfPage !== null) {
+      outlineEntries.push({ btn, pdfPage, printedPage, level });
+    }
+    return btn;
+  };
+
+  try {
+    const outline = await pdfDoc.getOutline();
+    if (seq !== outlineLoadSeq || !pdfDoc) return;
+
+    if (outline && outline.length) {
+      const addItems = async (items, depth = 0) => {
+        for (const item of items) {
+          if (seq !== outlineLoadSeq || !pdfDoc) return;
+          let targetPage = null;
           try {
             let dest = item.dest;
             if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
             if (Array.isArray(dest) && dest[0]) {
               const pageIdx = await pdfDoc.getPageIndex(dest[0]);
-              goToPage(pageIdx + 1);
+              targetPage = pageIdx + 1;
             }
           } catch {
             // ignore broken bookmark
           }
-        });
-        el.outlineList.appendChild(btn);
-        if (item.items?.length) addItems(item.items, depth + 1);
+          const btn = appendOutlineButton(item.title || 'Section', targetPage, depth > 0 ? 1 : 0);
+          if (depth > 1) btn.style.paddingLeft = `${18 + Math.min(2, depth - 1) * 12}px`;
+          if (item.items?.length) await addItems(item.items, depth + 1);
+        }
+      };
+      await addItems(outline);
+      updatePageNavUI();
+      return;
+    }
+
+    // No embedded PDF bookmarks (very common in school workbooks):
+    // Automatically scan the early pages for a printed Table of Contents!
+    const statusEl = document.createElement('div');
+    statusEl.className = 'outline-empty';
+    statusEl.textContent = isEn()
+      ? 'Scanning table of contents…'
+      : 'Analyse de la table des matières…';
+    el.outlineList.appendChild(statusEl);
+
+    const maxScan = Math.min(12, pdfNumPages);
+    const earlyPages = [];
+    for (let p = 1; p <= maxScan; p++) {
+      if (seq !== outlineLoadSeq || !pdfDoc) return;
+      const page = await pdfDoc.getPage(p);
+      const vp = page.getViewport({ scale: 1 });
+      const tc = await page.getTextContent();
+      earlyPages.push({ pageNum: p, textContent: tc, width: vp.width, height: vp.height });
+    }
+
+    const { entries, tocPages } = parsePrintedToc(earlyPages, pdfNumPages);
+    if (seq !== outlineLoadSeq || !pdfDoc) return;
+
+    if (entries.length > 0) {
+      // Sample margin page numbers right after the TOC to map printed workbook pages -> exact PDF pages
+      const afterToc = (tocPages[tocPages.length - 1] || 2) + 1;
+      const samples = [];
+      const sampleEnd = Math.min(pdfNumPages, afterToc + 14);
+      for (let p = afterToc; p <= sampleEnd; p++) {
+        if (seq !== outlineLoadSeq || !pdfDoc) return;
+        const page = await pdfDoc.getPage(p);
+        const vp = page.getViewport({ scale: 1 });
+        const tc = await page.getTextContent();
+        samples.push({ pdfPage: p, printedPage: extractMarginPageNumber(tc, vp.width, vp.height, pdfNumPages) });
       }
-    };
-    addItems(outline);
+      printedPageOffset = computePrintedPageOffset(samples);
+
+      // Enrich page hover badges with printed workbook page number when offset > 0
+      if (printedPageOffset > 0) {
+        for (const [pno, entry] of pageSlots.entries()) {
+          const printed = pno - printedPageOffset;
+          if (printed >= 1 && entry.badgeEl) {
+            entry.badgeEl.textContent = isEn()
+              ? `PDF ${pno}/${pdfNumPages} · Book p. ${printed}`
+              : `PDF ${pno}/${pdfNumPages} · Cahier p. ${printed}`;
+          }
+        }
+      }
+
+      el.outlineList.innerHTML = '';
+      const hdr = document.createElement('div');
+      hdr.className = 'outline-header';
+      hdr.textContent = isEn()
+        ? `Table of Contents (${entries.length})`
+        : `Table des matières (${entries.length})`;
+      el.outlineList.appendChild(hdr);
+
+      for (const item of entries) {
+        const pdfPage = Math.max(1, Math.min(pdfNumPages, item.printedPage + printedPageOffset));
+        appendOutlineButton(item.title, pdfPage, item.level, item.printedPage);
+      }
+      updatePageNavUI();
+      return;
+    }
+
+    el.outlineList.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'outline-empty';
+    empty.textContent = isEn()
+      ? 'No chapter list found in this PDF. Use the Pages thumbnails, page jumper, or 🔍 Search above to navigate.'
+      : 'Aucune table des matières détectée dans ce PDF. Utilise les miniatures « Pages », le numéro de page ou la recherche 🔍 ci-dessus.';
+    el.outlineList.appendChild(empty);
   } catch {
     // ignore
   }
@@ -1054,13 +1258,38 @@ async function startPdfReadingFromBlock(pageNum, startBlockId = 0, clickPoint = 
   });
 }
 
-async function startPdfReadingSelection(pageNum, selectedText) {
-  const clean = String(selectedText || '').trim();
+async function startPdfReadingSelection(pageNum, selectedText, selPdfRect = null) {
+  const clean = String(selectedText || '').replace(/\s+/g, ' ').trim();
   if (!clean || !pdfDoc) return;
   const meta = await ensurePageMetadata(pageNum);
   const allWordBoxes = meta.blocks.flatMap((b) => b.wordBoxes);
   const sentences = splitIntoSentences(clean);
-  const sentenceBoxes = mapSentencesToWordBoxes(sentences, allWordBoxes);
+
+  // Anchor word-box matching near the user's actual selected bounding box on the page
+  // so duplicate phrases earlier on the page never steal the highlight!
+  let candidateBoxes = allWordBoxes;
+  if (selPdfRect && selPdfRect.w > 0 && selPdfRect.h > 0) {
+    const pad = 14;
+    const x1 = selPdfRect.x - pad;
+    const y1 = selPdfRect.y - pad;
+    const x2 = selPdfRect.x + selPdfRect.w + pad;
+    const y2 = selPdfRect.y + selPdfRect.h + pad;
+    const nearby = allWordBoxes.filter((wb) => {
+      const cx = wb.x + wb.w / 2;
+      const cy = wb.y + wb.h / 2;
+      return cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2;
+    });
+    if (nearby.length > 0) {
+      candidateBoxes = nearby;
+    }
+  }
+
+  let sentenceBoxes = mapSentencesToWordBoxes(sentences, candidateBoxes);
+  // Fallback to full page wordBoxes if the cropped box missed too many words
+  const matchedRectCount = sentenceBoxes.reduce((n, sb) => n + (sb.sentenceRects?.length || 0), 0);
+  if (candidateBoxes !== allWordBoxes && matchedRectCount === 0) {
+    sentenceBoxes = mapSentencesToWordBoxes(sentences, allWordBoxes);
+  }
 
   readerSessionActive = true;
   activeReading = { mode: 'pdf', pageNum, sentenceBoxes };
@@ -1244,10 +1473,12 @@ function triggerPrimaryPlay() {
     return;
   }
   if (viewMode === 'pdf' && pdfDoc) {
-    const selTxt = (window.getSelection()?.toString() || '').trim();
-    if (selTxt.length >= 2) {
-      startPdfReadingSelection(pendingPdfSelection?.pageNum || currentPage, selTxt);
+    const liveSel = capturePdfSelectionFromWindow(pendingPdfSelection?.pageNum || currentPage);
+    const chosen = liveSel || pendingPdfSelection;
+    if (chosen?.text && chosen.text.length >= 2) {
+      const { pageNum, text, selPdfRect } = chosen;
       hidePdfSelectionBubble();
+      startPdfReadingSelection(pageNum || currentPage, text, selPdfRect || null);
     } else {
       startPdfReadingFromBlock(currentPage, 0);
     }
@@ -1256,21 +1487,26 @@ function triggerPrimaryPlay() {
   }
 }
 
+// Keep user's text selection intact when clicking Play or "Lire la sélection"!
+el.playBtn.addEventListener('mousedown', (e) => e.preventDefault());
+el.pdfSelReadBtn.addEventListener('mousedown', (e) => e.preventDefault());
+
 el.playBtn.addEventListener('click', triggerPrimaryPlay);
 el.stopBtn.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'LISEUR_STOP' }));
 el.prevBtn.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'LISEUR_PREV_SENTENCE' }));
 el.nextBtn.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'LISEUR_NEXT_SENTENCE' }));
 
 el.pdfSelReadBtn.addEventListener('click', () => {
-  if (pendingPdfSelection?.text) {
-    const { pageNum, text } = pendingPdfSelection;
+  const chosen = capturePdfSelectionFromWindow(pendingPdfSelection?.pageNum || currentPage) || pendingPdfSelection;
+  if (chosen?.text) {
+    const { pageNum, text, selPdfRect } = chosen;
     hidePdfSelectionBubble();
-    startPdfReadingSelection(pageNum, text);
+    startPdfReadingSelection(pageNum || currentPage, text, selPdfRect || null);
   }
 });
 
 document.addEventListener('mousedown', (e) => {
-  if (!el.pdfSelBubble.contains(e.target)) {
+  if (!el.pdfSelBubble.contains(e.target) && !el.playBtn.contains(e.target)) {
     hidePdfSelectionBubble();
   }
 });
@@ -1314,6 +1550,7 @@ el.tabOutlineBtn.addEventListener('click', () => {
   el.tabThumbsBtn.classList.remove('active-toggle');
   el.thumbList.style.display = 'none';
   el.outlineList.style.display = 'flex';
+  updatePageNavUI();
 });
 
 el.prevPageBtn.addEventListener('click', () => goToPage(currentPage - 1));

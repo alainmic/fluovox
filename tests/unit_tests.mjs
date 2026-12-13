@@ -19,7 +19,11 @@ import {
 import {
   extractSpatialBlocks,
   mapSentencesToWordBoxes,
-  findBlockAtPoint
+  findBlockAtPoint,
+  orderTextContentSpatially,
+  extractMarginPageNumber,
+  parsePrintedToc,
+  computePrintedPageOffset
 } from '../extension/shared/pdf-layout.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
@@ -588,4 +592,142 @@ test('extractSpatialBlocks keeps multi-column callout boxes separate and maps wo
   assert.ok(mapped[0].sentenceRects.length >= 2, 'Two-line sentence should yield 2 merged line rects');
   assert.ok(mapped[0].wordRects.get(0)?.length >= 1, 'First word should have a bounding box');
   assert.ok(mapped[0].wordRects.get(2)?.[0].x >= 230, 'Mapped word box should stay in right column');
+});
+
+test('orderTextContentSpatially fixes out-of-order PDF stream (footers/columns) and sets clean hasEOL', () => {
+  const pageW = 648;
+  const pageH = 783;
+  // Raw PDF stream puts bottom copyright footer FIRST, then right column, then left column
+  const rawTc = {
+    items: [
+      { str: 'Reproduction interdite', transform: [8, 0, 0, 8, 80, 30], width: 120, height: 8, hasEOL: false },
+      { str: 'Deuxième colonne ligne 2', transform: [12, 0, 0, 12, 340, 640], width: 150, height: 12, hasEOL: false },
+      { str: 'Deuxième colonne ligne 1', transform: [12, 0, 0, 12, 340, 660], width: 150, height: 12, hasEOL: false },
+      { str: 'Première colonne ligne 1', transform: [12, 0, 0, 12, 60, 660], width: 150, height: 12, hasEOL: false },
+      { str: 'Première colonne ligne 2', transform: [12, 0, 0, 12, 60, 640], width: 150, height: 12, hasEOL: false }
+    ]
+  };
+
+  const ordered = orderTextContentSpatially(rawTc, pageW, pageH);
+  const strings = ordered.items.map((i) => i.str);
+  assert.deepEqual(strings, [
+    'Première colonne ligne 1',
+    'Première colonne ligne 2',
+    'Deuxième colonne ligne 1',
+    'Deuxième colonne ligne 2',
+    'Reproduction interdite'
+  ]);
+  // Every visual line end must carry hasEOL=true so multi-line selection never glues words across lines
+  assert.equal(ordered.items[0].hasEOL, true);
+  assert.equal(ordered.items[1].hasEOL, true);
+});
+
+test('parsePrintedToc handles single-column FR chapters, 2-column TOCs, and EN Unit badges with exact page offsets', () => {
+  const W = 648;
+  const H = 783;
+  const mkItem = (str, x, topY, h = 12, w = null) => ({
+    str,
+    transform: [h, 0, 0, h, x, H - topY - h * 0.88],
+    width: w ?? Math.max(8, str.length * h * 0.45),
+    height: h
+  });
+
+  // 1) Two-column French TOC page (like Quebec science workbooks)
+  const twoColToc = {
+    pageNum: 3,
+    width: W,
+    height: H,
+    textContent: {
+      items: [
+        mkItem('Table des matières', 84, 40, 32, 260),
+        // Left column (x=84..330)
+        mkItem('Chapitre 1', 84, 150, 13, 60),
+        mkItem('La diversité de la vie', 150, 150, 11, 105),
+        mkItem('..........', 258, 152, 9.5, 55),
+        mkItem('2', 322, 152, 9.5, 8),
+        mkItem('1.1 L’espèce ..............................', 84, 170, 9.5, 225),
+        mkItem('4', 322, 170, 9.5, 8),
+        mkItem('Chapitre 2', 84, 200, 13, 60),
+        mkItem('L’écologie .......................', 150, 200, 11, 160),
+        mkItem('39', 320, 202, 9.5, 12),
+        mkItem('2.1 La population .........................', 84, 220, 9.5, 225),
+        mkItem('41', 320, 220, 9.5, 12),
+        // Right column (x=360..605) at identical Y!
+        mkItem('Chapitre 8', 360, 150, 13, 60),
+        mkItem('Les caractéristiques de la Terre', 425, 150, 11, 135),
+        mkItem('....', 562, 152, 9.5, 24),
+        mkItem('210', 592, 152, 9.5, 16),
+        mkItem('8.1 La structure interne ............', 360, 170, 9.5, 225),
+        mkItem('212', 592, 170, 9.5, 16),
+        mkItem('Chapitre 9', 360, 200, 13, 60),
+        mkItem('Les volcans ......................', 425, 200, 11, 160),
+        mkItem('245', 592, 202, 9.5, 16),
+        mkItem('9.1 Les plaques .......................', 360, 220, 9.5, 225),
+        mkItem('247', 592, 220, 9.5, 16)
+      ]
+    }
+  };
+  const parsedFr = parsePrintedToc([twoColToc], 388);
+  assert.deepEqual(parsedFr.tocPages, [3]);
+  assert.equal(parsedFr.entries.length, 8);
+  assert.equal(parsedFr.entries[0].title, 'Chapitre 1 — La diversité de la vie');
+  assert.equal(parsedFr.entries[0].printedPage, 2);
+  assert.equal(parsedFr.entries[0].level, 0);
+  assert.equal(parsedFr.entries[1].level, 1);
+  assert.equal(parsedFr.entries[4].title, 'Chapitre 8 — Les caractéristiques de la Terre');
+  assert.equal(parsedFr.entries[4].printedPage, 210);
+
+  // 2) English Unit badge TOC with out-of-order stream (Unit 1, Unit 3, Unit 2)
+  const enToc = {
+    pageNum: 4,
+    width: 603,
+    height: H,
+    textContent: {
+      items: [
+        mkItem('Table of Contents', 94, 49, 29, 220),
+        mkItem('UNIT', 215, 160, 11, 26),
+        mkItem('1', 217, 138, 34, 18),
+        mkItem("IT'S MY LIFE", 248, 146, 24, 110),
+        mkItem('....................................', 360, 160, 8, 190),
+        mkItem('1', 556, 158, 10, 6),
+        mkItem('UNIT', 215, 464, 11, 26),
+        mkItem('3', 217, 442, 34, 18),
+        mkItem('FEAR FACTOR', 248, 450, 24, 120),
+        mkItem('....................................', 372, 464, 8, 178),
+        mkItem('31', 551, 462, 10, 11),
+        mkItem('UNIT', 215, 306, 11, 26),
+        mkItem('2', 217, 284, 34, 18),
+        mkItem('SPORTS ZONE', 248, 292, 24, 120),
+        mkItem('....................................', 372, 306, 8, 178),
+        mkItem('17', 551, 304, 10, 11)
+      ]
+    }
+  };
+  const parsedEn = parsePrintedToc([enToc], 226);
+  assert.deepEqual(
+    parsedEn.entries.map((e) => [e.title, e.printedPage]),
+    [
+      ["Unit 1 — IT'S MY LIFE", 1],
+      ['Unit 2 — SPORTS ZONE', 17],
+      ['Unit 3 — FEAR FACTOR', 31]
+    ]
+  );
+
+  // 3) Margin page extraction + consensus offset computation
+  const pageWithBottomNum = {
+    items: [
+      mkItem('Body paragraph text', 84, 300, 12, 180),
+      mkItem('36', 580, 742, 12, 16)
+    ]
+  };
+  assert.equal(extractMarginPageNumber(pageWithBottomNum, W, H, 282), 36);
+  assert.equal(
+    computePrintedPageOffset([
+      { pdfPage: 12, printedPage: 1 },
+      { pdfPage: 13, printedPage: 2 },
+      { pdfPage: 14, printedPage: null },
+      { pdfPage: 15, printedPage: 4 }
+    ]),
+    11
+  );
 });

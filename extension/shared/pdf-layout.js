@@ -397,3 +397,370 @@ export function findBlockAtPoint(blocks, pdfX, pdfY, pad = 6) {
   }
   return null;
 }
+
+/**
+ * Reorder raw PDF.js `textContent.items` into spatial block reading order so browser
+ * drag-selection inside PDF.js's TextLayer flows naturally within each column/callout box
+ * instead of jumping to footers or adjacent columns (raw PDF content stream order).
+ */
+export function orderTextContentSpatially(textContent, pageWidth, pageHeight) {
+  const items = textContent?.items || [];
+  if (!items.length) return textContent;
+
+  const blocks = extractSpatialBlocks(textContent, pageWidth, pageHeight);
+  if (!blocks.length) return textContent;
+
+  const blockEntries = blocks.map((b, idx) => ({ idx, bbox: b.bbox, items: [] }));
+  const unassigned = [];
+
+  for (const item of items) {
+    const raw = typeof item?.str === 'string' ? item.str : '';
+    if (!raw) continue;
+    const t = item.transform || [12, 0, 0, 12, 0, 0];
+    const fontH = Math.max(4, Math.hypot(t[2], t[3]) || Math.abs(item.height) || 12);
+    const x = Number(t[4]) || 0;
+    const baselineY = Number(t[5]) || 0;
+    const w = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
+    const y = Math.max(0, pageHeight - baselineY - fontH * 0.88);
+    const cx = x + w / 2;
+    const cy = y + fontH * 0.5;
+
+    let bestBlock = null;
+    let bestDist = Infinity;
+    for (const be of blockEntries) {
+      const b = be.bbox;
+      const dx = cx < b.x ? b.x - cx : cx > b.x + b.w ? cx - (b.x + b.w) : 0;
+      const dy = cy < b.y ? b.y - cy : cy > b.y + b.h ? cy - (b.y + b.h) : 0;
+      const dist = dx + dy * 2;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestBlock = be;
+      }
+    }
+
+    const wrapped = { item, x, y, fontH };
+    if (bestBlock && bestDist <= 18) {
+      bestBlock.items.push(wrapped);
+    } else {
+      unassigned.push(wrapped);
+    }
+  }
+
+  const sortItems = (arr) =>
+    arr.sort((a, b) => {
+      const yTol = Math.max(3.5, Math.min(a.fontH, b.fontH) * 0.45);
+      if (Math.abs(a.y - b.y) > yTol) return a.y - b.y;
+      return a.x - b.x;
+    });
+
+  const ordered = [];
+  const pushSortedWithEol = (arr) => {
+    sortItems(arr);
+    for (let i = 0; i < arr.length; i++) {
+      const cur = arr[i];
+      const next = arr[i + 1];
+      const isLineEnd =
+        !next || Math.abs(next.y - cur.y) > Math.max(3.5, Math.min(cur.fontH, next.fontH) * 0.45);
+      // Preserve clean line breaks (<br>) in PDF.js TextLayer so multi-line copy/selection
+      // never glues the last word of line N directly onto the first word of line N+1!
+      ordered.push(isLineEnd ? { ...cur.item, hasEOL: true } : { ...cur.item, hasEOL: false });
+    }
+  };
+
+  for (const be of blockEntries) {
+    if (be.items.length) pushSortedWithEol(be.items);
+  }
+  if (unassigned.length) pushSortedWithEol(unassigned);
+
+  return { ...textContent, items: ordered };
+}
+
+/**
+ * Extract standalone printed page number from the top/bottom margins of a PDF page's textContent.
+ */
+export function extractMarginPageNumber(textContent, pageWidth, pageHeight, maxPageNum = 2000) {
+  const boxes = extractTextBoxes(textContent, pageWidth, pageHeight);
+  const candidates = [];
+  for (const b of boxes) {
+    const trimmed = b.str.trim();
+    if (!/^\d{1,4}$/.test(trimmed)) continue;
+    const num = Number(trimmed);
+    if (num < 1 || num > maxPageNum) continue;
+    const inTopMargin = b.y < pageHeight * 0.12;
+    const inBottomMargin = b.y > pageHeight * 0.88;
+    if (!inTopMargin && !inBottomMargin) continue;
+    candidates.push({ num, y: b.y, inBottom: inBottomMargin });
+  }
+  if (!candidates.length) return null;
+  // Prefer bottom-margin page numbers (standard in textbooks)
+  candidates.sort((a, b) => Number(b.inBottom) - Number(a.inBottom));
+  return candidates[0].num;
+}
+
+/**
+ * Detect a clean 2-column vertical gutter on a Table of Contents page.
+ * Returns the split X coordinate if both left and right halves contain TOC entries, else null.
+ */
+function findTocColumnSplit(boxes, pageWidth, pageHeight) {
+  const body = boxes.filter(
+    (b) => b.y >= pageHeight * 0.12 && b.y <= pageHeight * 0.90 && b.fontH >= 6.5 && b.fontH <= 26
+  );
+  if (body.length < 12) return null;
+
+  let bestX = null;
+  let bestScore = -1;
+  const startX = Math.round(pageWidth * 0.36);
+  const endX = Math.round(pageWidth * 0.64);
+
+  for (let x = startX; x <= endX; x += 6) {
+    let crossing = 0;
+    let leftDotsOrNums = 0;
+    let rightDotsOrNums = 0;
+    for (const b of body) {
+      if (b.x < x - 2 && b.x + b.w > x + 2) {
+        crossing++;
+      } else if (b.x + b.w <= x + 2) {
+        if (/\.{3,}|^\d{1,4}$/.test(b.str.trim())) leftDotsOrNums++;
+      } else {
+        if (/\.{3,}|^\d{1,4}$/.test(b.str.trim())) rightDotsOrNums++;
+      }
+    }
+    if (crossing === 0 && leftDotsOrNums >= 4 && rightDotsOrNums >= 4) {
+      const score = Math.min(leftDotsOrNums, rightDotsOrNums) * 10 - Math.abs(x - pageWidth * 0.5) * 0.05;
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = x;
+      }
+    }
+  }
+  return bestX;
+}
+
+/**
+ * Group boxes within a single column into horizontal visual rows by BASELINE
+ * (so large display titles like 24pt "IT'S MY LIFE" align cleanly with 8pt dot leaders & 10pt page numbers).
+ */
+function groupTocColumnRows(colBoxes) {
+  const withBase = colBoxes.map((b) => ({ ...b, baseline: b.y + b.h }));
+  withBase.sort((a, b) => (Math.abs(a.baseline - b.baseline) > 4 ? a.baseline - b.baseline : a.x - b.x));
+
+  const rows = [];
+  for (const box of withBase) {
+    let placed = false;
+    for (let i = rows.length - 1; i >= Math.max(0, rows.length - 4); i--) {
+      const r = rows[i];
+      const tol = Math.max(5.5, Math.min(11, Math.max(r.maxH, box.fontH) * 0.32));
+      if (Math.abs(box.baseline - r.baseline) <= tol) {
+        r.items.push(box);
+        r.baseline = (r.baseline * (r.items.length - 1) + box.baseline) / r.items.length;
+        r.minY = Math.min(r.minY, box.y);
+        r.maxH = Math.max(r.maxH, box.fontH);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      rows.push({ baseline: box.baseline, minY: box.y, maxH: box.fontH, items: [box] });
+    }
+  }
+  rows.sort((a, b) => a.baseline - b.baseline);
+  return rows;
+}
+
+/**
+ * Detect printed Table of Contents entries (chapters & sections) from early pages of a PDF
+ * that lacks embedded PDF outline bookmarks (common in school textbooks & workbooks).
+ *
+ * @param {Array<{ pageNum: number, textContent: object, width: number, height: number }>} earlyPages
+ * @param {number} totalPages
+ * @returns {{ entries: Array<{ title: string, printedPage: number, level: number }>, tocPages: number[] }}
+ */
+export function parsePrintedToc(earlyPages, totalPages = 1000) {
+  const TOC_HEADING_RE = /\b(table\s+des\s+mati[èe]res|table\s+of\s+contents|sommaire|contents)\b/i;
+  const SKIP_PAGE_RE = /\b(organisation\s+du\s+cahier|pr[ée]sentation\s+de\b|mode\s+d['’]emploi|how\s+to\s+use)\b/i;
+  const NOISE_RE = /^(reproduction\s+(interdite|prohibited)|table\s+des\s+mati|table\s+of\s+contents|sommaire|units|©|[ivxlc]{1,5})$/i;
+
+  const tocPages = [];
+  const entries = [];
+  const seen = new Set();
+
+  for (const pg of earlyPages || []) {
+    // Ignore tiny decorative preview graphics (< 6.5pt) such as mini page thumbnails in "Organisation du cahier"
+    const boxes = extractTextBoxes(pg.textContent, pg.width, pg.height).filter((b) => b.fontH >= 6.5);
+    const fullText = boxes.map((b) => b.str).join(' ');
+    const fullLower = fullText.toLowerCase();
+
+    const hasHeading = TOC_HEADING_RE.test(fullLower);
+    const dotNumCount = (fullText.match(/\.{3,}\s*\d{1,4}\b/g) || []).length;
+    const dotLeaderCount = (fullText.match(/\.{4,}/g) || []).length;
+    const hasTocLeaders = dotNumCount >= 2 || dotLeaderCount >= 3;
+
+    // A book's Table of Contents is always one contiguous block of pages — once it ends, stop scanning!
+    if (tocPages.length > 0 && pg.pageNum > tocPages[tocPages.length - 1] + 1) break;
+
+    if (SKIP_PAGE_RE.test(fullLower) && !(hasHeading && hasTocLeaders)) continue;
+
+    const isContinuation = tocPages.length > 0 && pg.pageNum === tocPages[tocPages.length - 1] + 1 && hasTocLeaders;
+
+    if (!hasHeading && !isContinuation) continue;
+    // Skip cover/title pages or "Organisation du cahier" spreads without actual TOC entries
+    if (hasHeading && !hasTocLeaders) continue;
+
+    tocPages.push(pg.pageNum);
+
+    // Filter out running header/footer bands
+    const bodyBoxes = boxes.filter((b) => b.y >= pg.height * 0.05 && b.y <= pg.height * 0.92);
+
+    // Split 2-column TOCs cleanly so left & right columns never merge across the gutter
+    const colSplitX = findTocColumnSplit(bodyBoxes, pg.width, pg.height);
+    const columns = colSplitX
+      ? [
+          bodyBoxes.filter((b) => b.x + b.w <= colSplitX + 2),
+          bodyBoxes.filter((b) => b.x >= colSplitX - 2)
+        ]
+      : [bodyBoxes];
+
+    for (const colBoxes of columns) {
+      const visualRows = groupTocColumnRows(colBoxes);
+      let pendingHeading = null; // { text, baseline, isChapterLabel }
+
+      for (const vr of visualRows) {
+        vr.items.sort((a, b) => a.x - b.x);
+        const rowText = vr.items.map((it) => it.str).join(' ').replace(/\s+/g, ' ').trim();
+        if (!rowText || NOISE_RE.test(rowText)) continue;
+        // Skip big page title banner ("table des matières", "Table of Contents")
+        if (vr.maxH >= 26 && TOC_HEADING_RE.test(rowText)) continue;
+
+        // Capture standalone "Chapitre N" / "Unit N" / "Module N" BEFORE page-number regex
+        // so "Chapitre 2" is NEVER misparsed as title="Chapitre", page=2!
+        if (/^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(rowText)) {
+          pendingHeading = { text: rowText, baseline: vr.baseline, isChapterLabel: true };
+          continue;
+        }
+
+        // Match either dotted leaders + trailing page number ("Title ........ 36")
+        // OR a title with a right-aligned trailing page number on the same visual row
+        const match = rowText.match(/^(.+?)(?:\s*\.{2,}\s*|\s{1,})(\d{1,4})$/);
+        if (!match) {
+          // Capture wrapped 1st line of a chapter or section title directly above a numbered row
+          if (
+            rowText.length >= 3 &&
+            rowText.length <= 68 &&
+            !/^(grammar|project|extra|reading|vocabulary|l['’]univers\b|c['’]est\s+le\s+temps|compl[èe]tement\s+chrono)/i.test(rowText) &&
+            vr.maxH < 18
+          ) {
+            const isChapterLabel = /^(chapitre|unit|module|partie)\s+\d{1,2}\b/i.test(rowText);
+            if (pendingHeading && vr.baseline - pendingHeading.baseline <= 32) {
+              const sep = /^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(pendingHeading.text) ? ' — ' : ' ';
+              pendingHeading = {
+                text: `${pendingHeading.text}${sep}${rowText}`,
+                baseline: vr.baseline,
+                isChapterLabel: isChapterLabel || pendingHeading.isChapterLabel
+              };
+            } else {
+              pendingHeading = { text: rowText, baseline: vr.baseline, isChapterLabel };
+            }
+          } else {
+            pendingHeading = null;
+          }
+          continue;
+        }
+
+        const printedPage = Number(match[2]);
+        if (!Number.isFinite(printedPage) || printedPage < 1 || printedPage > totalPages) {
+          pendingHeading = null;
+          continue;
+        }
+
+        let title = match[1]
+          .replace(/[\s.·…•]+$/g, '')
+          .replace(/^[\s.·…•]+/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+
+        if (!title || title.length < 2 || NOISE_RE.test(title)) {
+          pendingHeading = null;
+          continue;
+        }
+        if (/^\d+$/.test(title)) {
+          pendingHeading = null;
+          continue;
+        }
+
+        // Normalize Snapshot-style badge prefix: "UNIT 1 IT'S MY LIFE" -> "Unit 1 — IT'S MY LIFE"
+        title = title.replace(/^(UNIT|CHAPITRE|MODULE|PARTIE)\s+(\d{1,2})\s+([A-ZÀ-Ý])/i, (_, kw, num, ch) => {
+          const cap = kw.charAt(0).toUpperCase() + kw.slice(1).toLowerCase();
+          return `${cap} ${num} — ${ch}`;
+        });
+
+        // Attach pending wrapped chapter/section heading if directly above this row
+        if (pendingHeading && vr.baseline - pendingHeading.baseline <= 48) {
+          const prefix = pendingHeading.text.trim();
+          if (!title.toLowerCase().startsWith(prefix.toLowerCase())) {
+            const isBareLabel = /^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(prefix);
+            title = isBareLabel ? `${prefix} — ${title}` : `${prefix} ${title}`;
+          }
+        }
+        pendingHeading = null;
+
+        // Normalize "Chapitre 1 La diversité..." -> "Chapitre 1 — La diversité..."
+        title = title.replace(/^(Chapitre|Unit|Module|Partie)\s+(\d{1,2})\s+(?!—|-|:)/i, '$1 $2 — ');
+
+        // Determine hierarchy level (0 = chapter/unit/major section, 1 = subsection)
+        const isMajor =
+          /^(chapitre|unit|partie|module|la\s+bo[îi]te|grammar|reference|tout\s+a\s+commenc|carte\s*:|glossaire|sources|annexe|outils|index\b)/i.test(title) ||
+          /^[A-ZÀ-Ý0-9\s'’!?:-]{5,}$/.test(title) ||
+          vr.maxH >= 14;
+        const isSub = /^(\d+\.\d+|\d+\.\s|gros\s+plan|outil\s+\d|investigation|synth[èe]se|faire\s+le\s+point|[àa]\s+l['’][ée]preuve|le\s+vrai\s+du\s+faux|et\s+l['’]histoire|les\s+faits)/i.test(title);
+        const level = isMajor && !isSub ? 0 : 1;
+
+        const dedupKey = `${title.toLowerCase()}::${printedPage}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+
+        entries.push({ title, printedPage, level });
+      }
+    }
+  }
+
+  // Sort entries in ascending printed-page order when units were laid out out-of-order in PDF stream
+  // (e.g., Snapshot p.4 has Unit 1, Unit 3, Unit 2, Unit 4 in raw stream order!)
+  if (entries.length >= 3) {
+    let inversions = 0;
+    for (let i = 1; i < entries.length; i++) {
+      if (entries[i].printedPage < entries[i - 1].printedPage) inversions++;
+    }
+    if (inversions > 0) {
+      entries.sort((a, b) => a.printedPage - b.printedPage);
+    }
+  }
+
+  return { entries, tocPages };
+}
+
+/**
+ * Compute consensus printed-page -> PDF-page offset (`pdfPage = printedPage + offset`)
+ * from margin page numbers sampled right after the Table of Contents.
+ *
+ * @param {Array<{ pdfPage: number, printedPage: number | null }>} samples
+ * @returns {number}
+ */
+export function computePrintedPageOffset(samples) {
+  const counts = new Map();
+  for (const s of samples || []) {
+    if (typeof s?.printedPage !== 'number' || !Number.isFinite(s.printedPage)) continue;
+    const off = s.pdfPage - s.printedPage;
+    if (off < -5 || off > 40) continue;
+    counts.set(off, (counts.get(off) || 0) + 1);
+  }
+  let bestOff = 0;
+  let bestCount = 0;
+  for (const [off, cnt] of counts.entries()) {
+    if (cnt > bestCount) {
+      bestCount = cnt;
+      bestOff = off;
+    }
+  }
+  return bestOff;
+}
+
