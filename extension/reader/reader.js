@@ -99,11 +99,17 @@ let pdfScale = 1.2;
 let defaultPageDims = { width: 612, height: 792 };
 const pageSlots = new Map(); // pageNum -> { slotEl, badgeEl, dims, rendered, renderTask, textLayer, hlLayer, hoverBox }
 const pageMetaCache = new Map(); // pageNum -> { blocks, lowerText, dims }
-const thumbSlots = new Map(); // pageNum -> { cardEl, wrapEl, rendered }
+const pageSearchTextCache = new Map(); // pageNum -> lowercase plain text (lightweight for fast search)
+const thumbSlots = new Map(); // pageNum -> { cardEl, wrapEl, rendered, visible }
 let pageObserver = null;
 let thumbObserver = null;
 let activeScrollSyncTimer = null;
 let programmaticScrollUntil = 0;
+let activeMainRenders = 0;
+let searchActive = false;
+let thumbPumpRunning = false;
+let activeThumbRenderTask = null;
+const thumbPendingSet = new Set();
 
 // Active reading session (either on a PDF page or in Calm Text mode)
 let readerSessionActive = false;
@@ -230,7 +236,14 @@ function cleanupPdfViewer() {
   }
   pageSlots.clear();
   pageMetaCache.clear();
+  pageSearchTextCache.clear();
   thumbSlots.clear();
+  thumbPendingSet.clear();
+  try { activeThumbRenderTask?.cancel(); } catch { /* ignore */ }
+  activeThumbRenderTask = null;
+  activeMainRenders = 0;
+  searchActive = false;
+  thumbPumpRunning = false;
   el.pdfPages.innerHTML = '';
   el.thumbList.innerHTML = '';
   el.outlineList.innerHTML = '';
@@ -299,6 +312,7 @@ function evictFarPages(anchorPage) {
       entry.renderTask = null;
       entry.rendered = false;
       entry.rendering = false;
+      entry.slotEl.removeAttribute('data-rendered');
       entry.slotEl.innerHTML = '';
       entry.slotEl.appendChild(entry.badgeEl);
       entry.hlLayer = null;
@@ -313,6 +327,10 @@ async function renderPdfPage(pageNum) {
   const entry = pageSlots.get(pageNum);
   if (!entry || entry.rendered || entry.rendering) return;
   entry.rendering = true;
+  activeMainRenders += 1;
+  // Preempt any low-priority background thumbnail render immediately so the main page gets 100% worker priority
+  try { activeThumbRenderTask?.cancel(); } catch { /* ignore */ }
+  activeThumbRenderTask = null;
 
   try {
     const page = await pdfDoc.getPage(pageNum);
@@ -330,6 +348,10 @@ async function renderPdfPage(pageNum) {
     canvas.style.width = `${Math.floor(viewport.width)}px`;
     canvas.style.height = `${Math.floor(viewport.height)}px`;
 
+    const loadingEl = document.createElement('div');
+    loadingEl.className = 'pdf-page-loading';
+    loadingEl.textContent = isEn() ? `⏳ Loading page ${pageNum}…` : `⏳ Chargement page ${pageNum}…`;
+
     const hlLayer = document.createElement('div');
     hlLayer.className = 'pdf-hl-layer';
 
@@ -340,7 +362,9 @@ async function renderPdfPage(pageNum) {
     textLayerEl.className = `textLayer${clickToRead ? ' click-read-on' : ''}`;
     pdfjsLib.setLayerDimensions(textLayerEl, viewport);
 
+    entry.slotEl.removeAttribute('data-rendered');
     entry.slotEl.innerHTML = '';
+    entry.slotEl.appendChild(loadingEl);
     entry.slotEl.appendChild(canvas);
     entry.slotEl.appendChild(hoverBox);
     entry.slotEl.appendChild(hlLayer);
@@ -350,6 +374,19 @@ async function renderPdfPage(pageNum) {
     entry.hoverBox = hoverBox;
     entry.textLayerEl = textLayerEl;
 
+    // Extract text layer & spatial blocks FIRST (fast ~30-90ms) so selection & click-to-read
+    // become interactive immediately while heavy page graphics render on canvas.
+    const meta = await ensurePageMetadata(pageNum);
+    const tcForLayer = meta.textContent || (await page.getTextContent());
+    delete meta.textContent;
+
+    wirePageInteractions(pageNum, entry);
+    const tl = new pdfjsLib.TextLayer({
+      textContentSource: tcForLayer,
+      container: textLayerEl,
+      viewport
+    });
+
     const ctx = canvas.getContext('2d', { alpha: false });
     const renderContext = {
       canvasContext: ctx,
@@ -357,22 +394,11 @@ async function renderPdfPage(pageNum) {
       transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null
     };
     entry.renderTask = page.render(renderContext);
-    await entry.renderTask.promise;
+
+    await Promise.all([tl.render(), entry.renderTask.promise]);
     entry.renderTask = null;
-
-    // Populate aligned selectable TextLayer + cached spatial blocks
-    const meta = await ensurePageMetadata(pageNum);
-    const tl = new pdfjsLib.TextLayer({
-      textContentSource: meta.textContent,
-      container: textLayerEl,
-      viewport
-    });
-    await tl.render();
-    // Free raw textContent after TextLayer render to keep memory super lean on 282-page books
-    delete meta.textContent;
-
-    wirePageInteractions(pageNum, entry);
     entry.rendered = true;
+    entry.slotEl.setAttribute('data-rendered', '1');
 
     // If this page has active reading highlights, repaint them at current scale
     if (activeReading?.mode === 'pdf' && activeReading.pageNum === pageNum) {
@@ -386,6 +412,8 @@ async function renderPdfPage(pageNum) {
     }
   } finally {
     entry.rendering = false;
+    activeMainRenders = Math.max(0, activeMainRenders - 1);
+    if (activeMainRenders === 0) pumpThumbQueue();
   }
 }
 
@@ -444,7 +472,7 @@ function wirePageInteractions(pageNum, entry) {
       const pdfY = (e.clientY - rect.top) / pdfScale;
       const blk = findBlockAtPoint(meta.blocks, pdfX, pdfY, 8);
       if (blk) {
-        startPdfReadingFromBlock(pageNum, blk.id);
+        startPdfReadingFromBlock(pageNum, blk.id, { pdfX, pdfY });
       }
     }, 10);
   });
@@ -463,6 +491,38 @@ function hidePdfSelectionBubble() {
   pendingPdfSelection = null;
 }
 
+async function pumpThumbQueue() {
+  if (thumbPumpRunning || !pdfDoc || activeMainRenders > 0 || searchActive) return;
+  if (el.pdfSidebar.classList.contains('collapsed')) return;
+  thumbPumpRunning = true;
+  try {
+    while (pdfDoc && activeMainRenders === 0 && !searchActive && thumbPendingSet.size > 0) {
+      // Pick the queued visible thumbnail closest to currentPage
+      let nextPage = null;
+      let bestDist = Infinity;
+      for (const pno of thumbPendingSet) {
+        const th = thumbSlots.get(pno);
+        if (!th || th.rendered || !th.visible) {
+          thumbPendingSet.delete(pno);
+          continue;
+        }
+        const d = Math.abs(pno - currentPage);
+        if (d < bestDist) {
+          bestDist = d;
+          nextPage = pno;
+        }
+      }
+      if (nextPage === null) break;
+      thumbPendingSet.delete(nextPage);
+      await renderThumbnail(nextPage);
+      // Yield briefly to keep UI & PDF.js worker responsive for user clicks/scrolls
+      await new Promise((r) => setTimeout(r, 15));
+    }
+  } finally {
+    thumbPumpRunning = false;
+  }
+}
+
 async function renderThumbnail(pageNum) {
   if (!pdfDoc) return;
   const th = thumbSlots.get(pageNum);
@@ -477,12 +537,18 @@ async function renderThumbnail(pageNum) {
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
     const ctx = canvas.getContext('2d', { alpha: false });
-    await page.render({ canvasContext: ctx, viewport }).promise;
+    const task = page.render({ canvasContext: ctx, viewport });
+    activeThumbRenderTask = task;
+    await task.promise;
+    if (activeThumbRenderTask === task) activeThumbRenderTask = null;
     th.wrapEl.innerHTML = '';
     th.wrapEl.appendChild(canvas);
     th.rendered = true;
-  } catch {
-    // ignore
+  } catch (err) {
+    if (err?.name === 'RenderingCancelledException' && th.visible && !th.rendered) {
+      // Re-queue cancelled thumbnail so it finishes once main page completes
+      thumbPendingSet.add(pageNum);
+    }
   } finally {
     th.rendering = false;
   }
@@ -604,7 +670,7 @@ async function loadPdfData(source, title = 'Document PDF') {
       cardEl.appendChild(wrapEl);
       cardEl.appendChild(lbl);
       cardEl.addEventListener('click', () => goToPage(p));
-      thumbSlots.set(p, { cardEl, wrapEl, rendered: false, rendering: false });
+      thumbSlots.set(p, { cardEl, wrapEl, rendered: false, rendering: false, visible: false });
       thumbFrag.appendChild(cardEl);
     }
     el.pdfPages.appendChild(frag);
@@ -627,17 +693,23 @@ async function loadPdfData(source, title = 'Document PDF') {
     );
     for (const entry of pageSlots.values()) pageObserver.observe(entry.slotEl);
 
-    // Lazy sidebar thumbnail rendering
+    // Priority-queued lazy sidebar thumbnail rendering (never starves main PDF page!)
     thumbObserver = new IntersectionObserver(
       (entries) => {
         for (const io of entries) {
-          if (io.isIntersecting) {
-            const pno = Number(io.target.dataset.page);
-            renderThumbnail(pno);
+          const pno = Number(io.target.dataset.page);
+          const th = thumbSlots.get(pno);
+          if (!th) continue;
+          th.visible = io.isIntersecting;
+          if (io.isIntersecting && !th.rendered) {
+            thumbPendingSet.add(pno);
+          } else if (!io.isIntersecting) {
+            thumbPendingSet.delete(pno);
           }
         }
+        pumpThumbQueue();
       },
-      { root: el.pdfSidebar.querySelector('.sidebar-body'), rootMargin: '260px 0px' }
+      { root: el.pdfSidebar.querySelector('.sidebar-body'), rootMargin: '180px 0px' }
     );
     for (const th of thumbSlots.values()) thumbObserver.observe(th.cardEl);
 
@@ -695,22 +767,32 @@ async function goToPage(pageNum, { instant = false } = {}) {
 
 function rerenderVisiblePagesForZoom() {
   if (!pdfDoc) return;
+  const anchorPage = currentPage;
+  programmaticScrollUntil = Date.now() + 350;
   for (const entry of pageSlots.values()) {
     sizePageSlot(entry);
-    if (entry.rendered) {
+    if (entry.rendered || entry.rendering) {
       try { entry.renderTask?.cancel(); } catch { /* ignore */ }
+      entry.renderTask = null;
       entry.rendered = false;
       entry.rendering = false;
+      entry.slotEl.removeAttribute('data-rendered');
+      entry.slotEl.innerHTML = '';
+      entry.slotEl.appendChild(entry.badgeEl);
+      entry.hlLayer = null;
+      entry.hoverBox = null;
+      entry.textLayerEl = null;
     }
   }
+  currentPage = anchorPage;
   updatePageNavUI();
-  const entry = pageSlots.get(currentPage);
+  const entry = pageSlots.get(anchorPage);
   if (entry) {
     entry.slotEl.scrollIntoView({ behavior: 'auto', block: 'start' });
   }
-  renderPdfPage(currentPage);
-  if (currentPage > 1) renderPdfPage(currentPage - 1);
-  if (currentPage < pdfNumPages) renderPdfPage(currentPage + 1);
+  renderPdfPage(anchorPage);
+  if (anchorPage > 1) renderPdfPage(anchorPage - 1);
+  if (anchorPage < pdfNumPages) renderPdfPage(anchorPage + 1);
 }
 
 // Track current page as user scrolls continuously through the workbook
@@ -750,6 +832,20 @@ el.pdfStage.addEventListener('scroll', () => {
 // IN-DOCUMENT WORKBOOK SEARCH (LAZY & CACHED ACROSS ALL PAGES)
 // =========================================================================
 
+async function getPageSearchText(pageNum) {
+  if (pageSearchTextCache.has(pageNum)) return pageSearchTextCache.get(pageNum);
+  const cachedMeta = pageMetaCache.get(pageNum);
+  if (cachedMeta?.lowerText != null) {
+    pageSearchTextCache.set(pageNum, cachedMeta.lowerText);
+    return cachedMeta.lowerText;
+  }
+  const page = await pdfDoc.getPage(pageNum);
+  const tc = await page.getTextContent();
+  const txt = (tc.items || []).map((it) => it.str || '').join(' ').replace(/\s+/g, ' ').toLowerCase();
+  pageSearchTextCache.set(pageNum, txt);
+  return txt;
+}
+
 async function runPdfSearch(query) {
   const q = String(query || '').trim().toLowerCase();
   const seq = ++searchSeq;
@@ -759,37 +855,60 @@ async function runPdfSearch(query) {
   el.searchNextBtn.disabled = true;
 
   if (!q || !pdfDoc) {
+    searchActive = false;
     el.pdfSearchStatus.textContent = '';
+    pumpThumbQueue();
     return;
   }
 
+  searchActive = true;
   el.pdfSearchStatus.textContent = isEn() ? 'Searching…' : 'Recherche…';
 
-  // Scan pages in small async chunks so UI stays 100% responsive even across 282 pages
-  for (let p = 1; p <= pdfNumPages; p++) {
-    if (seq !== searchSeq) return; // superseded by newer keystroke
-    const meta = await ensurePageMetadata(p);
-    if (meta.lowerText.includes(q)) {
-      searchMatches.push(p);
-      if (searchMatches.length === 1) {
-        searchMatchIdx = 0;
-        goToPage(p);
+  try {
+    // Pipeline lightweight text-only extraction in batches of 4 pages (no spatial clustering!)
+    const BATCH = 4;
+    for (let start = 1; start <= pdfNumPages; start += BATCH) {
+      if (seq !== searchSeq) return;
+      const end = Math.min(pdfNumPages, start + BATCH - 1);
+      const batchPages = [];
+      for (let p = start; p <= end; p++) batchPages.push(p);
+      const texts = await Promise.all(batchPages.map((p) => getPageSearchText(p)));
+      if (seq !== searchSeq) return;
+
+      for (let i = 0; i < batchPages.length; i++) {
+        if (texts[i].includes(q)) {
+          searchMatches.push(batchPages[i]);
+          if (searchMatches.length === 1) {
+            searchMatchIdx = 0;
+            goToPage(batchPages[i]);
+          }
+          if (searchMatches.length >= 2) {
+            el.searchPrevBtn.disabled = false;
+            el.searchNextBtn.disabled = false;
+          }
+        }
+      }
+
+      if (end % 16 === 0 || end === pdfNumPages) {
+        el.pdfSearchStatus.textContent =
+          end < pdfNumPages
+            ? `${searchMatches.length} (${end}/${pdfNumPages})`
+            : (searchMatches.length ? `${searchMatchIdx + 1}/${searchMatches.length}` : '0');
+        await new Promise((r) => setTimeout(r, 0));
       }
     }
-    if (p % 12 === 0 || p === pdfNumPages) {
-      el.pdfSearchStatus.textContent =
-        p < pdfNumPages
-          ? `${searchMatches.length} (${p}/${pdfNumPages})`
-          : (searchMatches.length ? `${searchMatchIdx + 1}/${searchMatches.length}` : '0');
-      await new Promise((r) => setTimeout(r, 0));
-    }
-  }
 
-  if (seq !== searchSeq) return;
-  el.searchPrevBtn.disabled = searchMatches.length < 2;
-  el.searchNextBtn.disabled = searchMatches.length < 2;
-  if (!searchMatches.length) {
-    el.pdfSearchStatus.textContent = '0';
+    if (seq !== searchSeq) return;
+    el.searchPrevBtn.disabled = searchMatches.length < 2;
+    el.searchNextBtn.disabled = searchMatches.length < 2;
+    if (!searchMatches.length) {
+      el.pdfSearchStatus.textContent = '0';
+    }
+  } finally {
+    if (seq === searchSeq) {
+      searchActive = false;
+      pumpThumbQueue();
+    }
   }
 }
 
@@ -847,8 +966,15 @@ function renderPdfHighlightOverlay(sentIdx, wordIdx) {
     }
   }
 
-  // Gently keep active sentence in view inside the scrollable PDF stage
-  if (firstRectTop !== null && entry.slotEl) {
+  // Gently keep active sentence in view ONLY when the user is still on the active page
+  // and only when advancing to a new sentence (never yank the viewport if they flipped pages!)
+  if (
+    firstRectTop !== null &&
+    entry.slotEl &&
+    activeReading.pageNum === currentPage &&
+    activeReading.lastScrolledSentIdx !== sentIdx
+  ) {
+    activeReading.lastScrolledSentIdx = sentIdx;
     const slotRect = entry.slotEl.getBoundingClientRect();
     const stageRect = el.pdfStage.getBoundingClientRect();
     const absY = slotRect.top + firstRectTop;
@@ -861,7 +987,30 @@ function renderPdfHighlightOverlay(sentIdx, wordIdx) {
   }
 }
 
-async function startPdfReadingFromBlock(pageNum, startBlockId = 0) {
+function findSentenceIndexAtPoint(sentenceBoxes, clickPoint, maxSentencesToCheck = 20) {
+  if (!clickPoint || !sentenceBoxes?.length) return 0;
+  const { pdfX, pdfY } = clickPoint;
+  const limit = Math.min(sentenceBoxes.length, maxSentencesToCheck);
+  let bestIdx = 0;
+  let bestDist = Infinity;
+
+  for (let i = 0; i < limit; i++) {
+    const rects = sentenceBoxes[i]?.sentenceRects || [];
+    for (const r of rects) {
+      const dx = pdfX < r.x ? r.x - pdfX : pdfX > r.x + r.w ? pdfX - (r.x + r.w) : 0;
+      const dy = pdfY < r.y ? r.y - pdfY : pdfY > r.y + r.h ? pdfY - (r.y + r.h) : 0;
+      if (dx === 0 && dy === 0) return i;
+      const dist = dx + dy * 2.5;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+  }
+  return bestDist <= 28 ? bestIdx : 0;
+}
+
+async function startPdfReadingFromBlock(pageNum, startBlockId = 0, clickPoint = null) {
   if (!pdfDoc) return;
   const meta = await ensurePageMetadata(pageNum);
   if (!meta.blocks.length) {
@@ -881,15 +1030,26 @@ async function startPdfReadingFromBlock(pageNum, startBlockId = 0) {
   const sentences = splitIntoSentences(text);
   const sentenceBoxes = mapSentencesToWordBoxes(sentences, wordBoxes);
 
+  // If the student clicked a specific sentence inside a multi-sentence block, start right there!
+  const firstBlockSentCount = splitIntoSentences(sliceBlocks[0]?.text || '').length;
+  const startSentenceIndex = clickPoint
+    ? findSentenceIndexAtPoint(sentenceBoxes, clickPoint, Math.max(1, firstBlockSentCount))
+    : 0;
+
   currentPage = pageNum;
   updatePageNavUI();
   readerSessionActive = true;
   activeReading = { mode: 'pdf', pageNum, sentenceBoxes };
+  // Instant 0ms visual feedback on click before background TTS round-trip completes
+  state.status = 'loading';
+  state.currentSentenceIndex = startSentenceIndex;
+  state.currentWordIndex = -1;
+  renderPdfHighlightOverlay(startSentenceIndex, -1);
 
   chrome.runtime.sendMessage({
     type: 'LISEUR_READ_TEXT',
     text,
-    startIndex: 0,
+    startIndex: startSentenceIndex,
     sourceType: 'reader'
   });
 }
@@ -904,6 +1064,10 @@ async function startPdfReadingSelection(pageNum, selectedText) {
 
   readerSessionActive = true;
   activeReading = { mode: 'pdf', pageNum, sentenceBoxes };
+  state.status = 'loading';
+  state.currentSentenceIndex = 0;
+  state.currentWordIndex = -1;
+  renderPdfHighlightOverlay(0, -1);
 
   chrome.runtime.sendMessage({
     type: 'LISEUR_READ_TEXT',
@@ -1133,6 +1297,9 @@ el.langBtn.addEventListener('click', () => {
 // PDF navigation & zoom controls
 el.toggleSidebarBtn.addEventListener('click', () => {
   el.pdfSidebar.classList.toggle('collapsed');
+  if (!el.pdfSidebar.classList.contains('collapsed')) {
+    pumpThumbQueue();
+  }
 });
 
 el.tabThumbsBtn.addEventListener('click', () => {
@@ -1151,7 +1318,10 @@ el.tabOutlineBtn.addEventListener('click', () => {
 
 el.prevPageBtn.addEventListener('click', () => goToPage(currentPage - 1));
 el.nextPageBtn.addEventListener('click', () => goToPage(currentPage + 1));
-el.pageInput.addEventListener('change', () => goToPage(el.pageInput.value));
+el.pageInput.addEventListener('change', () => {
+  const val = Math.max(1, Math.min(pdfNumPages, Math.round(Number(el.pageInput.value) || 1)));
+  if (val !== currentPage) goToPage(val);
+});
 el.pageInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();

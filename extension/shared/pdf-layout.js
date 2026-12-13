@@ -57,6 +57,24 @@ export function extractTextBoxes(textContent, pageWidth, pageHeight) {
   return boxes;
 }
 
+function approxCharWidth(ch) {
+  if (ch === ' ' || ch === '\u00a0') return 0.52;
+  if (/[ilIjtfr.,:;!|'"`’‘()]/.test(ch)) return 0.54;
+  if (/[mwMW]/.test(ch)) return 1.48;
+  if (/[A-ZÀ-Ý]/.test(ch)) return 1.18;
+  return 1.0;
+}
+
+function buildCharWeightOffsets(str) {
+  const offsets = new Float64Array(str.length + 1);
+  let total = 0;
+  for (let i = 0; i < str.length; i++) {
+    total += approxCharWidth(str[i]);
+    offsets[i + 1] = total;
+  }
+  return { offsets, total: Math.max(1, total) };
+}
+
 /**
  * Group boxes into horizontal line segments, splitting across large horizontal column gaps
  * so sidebars, callouts, and parallel columns never interleave.
@@ -130,12 +148,12 @@ function buildLineSegments(boxes) {
       }
       parts.push(cleaned);
 
-      // Slice item into proportional word boxes for razor-sharp word highlighting
+      // Slice item into proportional word boxes weighted by approximate glyph widths
       const tokens = tokenizeWords(cleaned);
-      const len = Math.max(1, cleaned.length);
+      const { offsets, total } = buildCharWeightOffsets(cleaned);
       for (const tok of tokens) {
-        const wx = item.x + (tok.start / len) * item.w;
-        const ww = Math.max(4, ((tok.end - tok.start) / len) * item.w);
+        const wx = item.x + (offsets[tok.start] / total) * item.w;
+        const ww = Math.max(4, ((offsets[tok.end] - offsets[tok.start]) / total) * item.w);
         wordBoxes.push({
           text: tok.text,
           x: wx,
