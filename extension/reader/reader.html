@@ -9,6 +9,8 @@
       color-scheme: light dark;
       --bg: #f8f4e8;
       --paper: #fffdf7;
+      --stage-bg: #e2e8f0;
+      --sidebar-bg: #f8fafc;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e5dec9;
@@ -20,11 +22,16 @@
       --sent-bg: rgba(254, 240, 138, 0.62);
       --word-bg: #2563eb;
       --word-fg: #ffffff;
+      --pdf-sent-bg: rgba(250, 204, 21, 0.34);
+      --pdf-word-bg: rgba(37, 99, 235, 0.28);
+      --pdf-word-border: #2563eb;
     }
     body.theme-light {
       color-scheme: light;
       --bg: #f1f5f9;
       --paper: #ffffff;
+      --stage-bg: #e2e8f0;
+      --sidebar-bg: #f8fafc;
       --text: #0f172a;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -33,6 +40,8 @@
       color-scheme: dark;
       --bg: #0f172a;
       --paper: #1e293b;
+      --stage-bg: #0b1120;
+      --sidebar-bg: #162033;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --border: #334155;
@@ -47,35 +56,38 @@
     }
 
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      height: 100%;
+    }
+    body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
 
+    /* Primary audio toolbar */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
+      flex-shrink: 0;
+      z-index: 60;
       background: var(--paper);
       border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
+      padding: 8px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
     }
 
     .group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
     }
 
@@ -86,7 +98,7 @@
       font-weight: 800;
       font-size: 15px;
       color: var(--brand);
-      margin-right: 6px;
+      margin-right: 4px;
     }
     .brand img { width: 24px; height: 24px; border-radius: 6px; }
 
@@ -96,23 +108,29 @@
       background: var(--bg);
       color: var(--text);
       border-radius: 999px;
-      padding: 7px 13px;
-      font-size: 13px;
+      padding: 6px 12px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: filter 0.12s, background 0.12s;
+      transition: filter 0.12s, background 0.12s, border-color 0.12s;
+      white-space: nowrap;
     }
     button:hover { filter: brightness(0.95); }
-    button:disabled { opacity: 0.4; cursor: default; }
+    button:disabled { opacity: 0.4; cursor: default; filter: none; }
+    button.active-toggle {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
 
     .btn-primary {
       background: linear-gradient(135deg, #2563eb, #4f46e5);
       color: #ffffff;
       border: none;
-      padding: 8px 18px;
+      padding: 7px 16px;
     }
     .btn-primary.playing {
       background: linear-gradient(135deg, #d97706, #ea580c);
@@ -125,15 +143,15 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 4px 12px;
+      padding: 3px 10px;
     }
     .speed-wrap input[type="range"] {
-      width: 96px;
+      width: 84px;
       accent-color: #2563eb;
     }
     .preset-chip {
       padding: 4px 8px;
-      font-size: 12px;
+      font-size: 11.5px;
     }
     .preset-chip.active {
       background: #2563eb;
@@ -141,29 +159,159 @@
       border-color: #2563eb;
     }
 
+    /* Secondary PDF Workbook Toolbar */
+    .pdf-toolbar {
+      flex-shrink: 0;
+      z-index: 55;
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pdf-toolbar.show { display: flex; }
+
+    .pdf-title-chip {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .page-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 6px;
+    }
+    .page-nav button {
+      border: none;
+      background: transparent;
+      padding: 4px 7px;
+    }
+    .page-input {
+      width: 50px;
+      text-align: center;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      padding: 3px 4px;
+    }
+    .page-total {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      padding-right: 4px;
+    }
+
+    .search-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .search-box input {
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      width: 145px;
+      padding: 3px 2px;
+    }
+    .search-box button {
+      border: none;
+      background: transparent;
+      padding: 3px 5px;
+      font-size: 11px;
+    }
+    .search-status {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .zoom-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 6px;
+    }
+    .zoom-wrap button {
+      border: none;
+      background: transparent;
+      padding: 4px 7px;
+    }
+    .zoom-val {
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 44px;
+      text-align: center;
+      color: var(--text);
+    }
+
     .notice-bar {
+      flex-shrink: 0;
       background: var(--notice-bg);
       color: var(--notice-fg);
       border-bottom: 1px solid var(--notice-border);
-      padding: 8px 20px;
-      font-size: 13px;
+      padding: 7px 18px;
+      font-size: 12.5px;
+      font-weight: 600;
       display: none;
     }
     .notice-bar.show { display: block; }
 
-    main {
+    /* Scrollable workspace container */
+    .workspace {
       flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Dropzone & Calm Text scroll pane */
+    .text-pane {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 20px 64px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .text-pane.hidden { display: none; }
+    .text-pane-inner {
       max-width: 860px;
       width: 100%;
-      margin: 26px auto 64px;
-      padding: 0 20px;
     }
 
     .dropzone {
       background: var(--paper);
       border: 2px dashed #93c5fd;
       border-radius: 20px;
-      padding: 40px 28px;
+      padding: 38px 28px;
       text-align: center;
       transition: background 0.15s, border-color 0.15s;
     }
@@ -171,15 +319,8 @@
       background: var(--drop-hover);
       border-color: #3b82f6;
     }
-    .dropzone h1 {
-      margin: 0 0 10px;
-      font-size: 22px;
-    }
-    .dropzone p {
-      color: var(--muted);
-      margin: 0 0 20px;
-      line-height: 1.5;
-    }
+    .dropzone h1 { margin: 0 0 10px; font-size: 22px; }
+    .dropzone p { color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
     .drop-actions {
       display: flex;
       justify-content: center;
@@ -204,7 +345,7 @@
       background: var(--paper);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 34px 40px;
+      padding: 30px 36px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
       display: none;
     }
@@ -216,19 +357,12 @@
       align-items: center;
       border-bottom: 1px solid var(--border);
       padding-bottom: 14px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       gap: 12px;
       flex-wrap: wrap;
     }
-    .doc-title {
-      font-size: 18px;
-      font-weight: 800;
-      margin: 0;
-    }
-    .doc-meta {
-      font-size: 13px;
-      color: var(--muted);
-    }
+    .doc-title { font-size: 18px; font-weight: 800; margin: 0; }
+    .doc-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
     .doc-body {
       font-size: 21px;
@@ -241,54 +375,273 @@
       word-spacing: 0.16em;
       line-height: 2.05;
     }
-
-    .page-divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin: 28px 0 16px;
-    }
-    .page-divider::before,
-    .page-divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    .doc-para {
-      margin: 0 0 18px 0;
-    }
-
+    .doc-para { margin: 0 0 18px 0; }
     .sent {
       cursor: pointer;
       border-radius: 6px;
       padding: 2px 3px;
       transition: background-color 0.12s ease;
     }
-    .sent:hover {
-      background: rgba(148, 163, 184, 0.18);
-    }
-    .sent.active {
-      background: var(--sent-bg);
-    }
-    .word {
-      border-radius: 5px;
-      padding: 1px 2px;
-    }
+    .sent:hover { background: rgba(148, 163, 184, 0.18); }
+    .sent.active { background: var(--sent-bg); }
+    .word { border-radius: 5px; padding: 1px 2px; }
     .word.active {
       background: var(--word-bg);
       color: var(--word-fg);
       font-weight: 700;
     }
 
-    @media (max-width: 680px) {
-      .doc-card { padding: 22px 18px; }
+    /* Visual PDF Workbook Viewer */
+    .pdf-viewer {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      overflow: hidden;
+    }
+    .pdf-viewer.show { display: flex; }
+
+    .pdf-sidebar {
+      width: 216px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pdf-sidebar.collapsed { display: none; }
+
+    .sidebar-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 6px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .sidebar-tabs button {
+      flex: 1;
+      justify-content: center;
+      padding: 5px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    .thumb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+    .thumb-card {
+      width: 152px;
+      cursor: pointer;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      padding: 6px;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .thumb-card:hover { border-color: #93c5fd; }
+    .thumb-card.active {
+      border-color: #2563eb;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+    }
+    .thumb-canvas-wrap {
+      width: 136px;
+      min-height: 164px;
+      background: #ffffff;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+    .thumb-canvas-wrap canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .thumb-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .thumb-card.active .thumb-label { color: var(--brand); }
+
+    .outline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .outline-item {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      white-space: normal;
+      line-height: 1.35;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .outline-item:hover { background: var(--drop-hover); }
+    .outline-empty {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+      padding: 8px 4px;
+    }
+
+    /* Main visual PDF scroll stage */
+    .pdf-stage {
+      flex: 1;
+      overflow: auto;
+      background: var(--stage-bg);
+      padding: 20px 18px 64px;
+      position: relative;
+    }
+    .pdf-pages {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .pdf-page-slot {
+      position: relative;
+      background: #ffffff;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.18);
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .pdf-page-slot .page-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 6;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .pdf-page-slot:hover .page-badge { opacity: 1; }
+
+    .pdf-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Synchronized sentence & word highlight overlay directly over the PDF canvas */
+    .pdf-hl-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .pdf-hl-sent {
+      position: absolute;
+      background: var(--pdf-sent-bg);
+      border-radius: 4px;
+      mix-blend-mode: multiply;
+    }
+    .pdf-hl-word {
+      position: absolute;
+      background: var(--pdf-word-bg);
+      border: 2px solid var(--pdf-word-border);
+      border-radius: 5px;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+      transition: left 0.06s ease, top 0.06s ease, width 0.06s ease;
+    }
+    .pdf-hover-box {
+      position: absolute;
+      border: 1.5px dashed rgba(37, 99, 235, 0.55);
+      background: rgba(59, 130, 246, 0.06);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 2;
+      display: none;
+    }
+
+    /* PDF.js 4.10.38 TextLayer (aligned transparent selectable text over canvas) */
+    .textLayer {
+      position: absolute;
+      inset: 0;
+      overflow: clip;
+      line-height: 1;
+      text-size-adjust: none;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+      z-index: 4;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .textLayer.click-read-on { cursor: pointer; }
+    .textLayer :is(span, br) {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: inherit;
+      transform-origin: 0% 0%;
+    }
+    .textLayer span.markedContent {
+      top: 0;
+      height: 0;
+    }
+    .textLayer ::selection {
+      background: rgba(37, 99, 235, 0.28);
+      color: transparent;
+    }
+
+    /* Floating selection bubble inside PDF viewer */
+    .pdf-sel-bubble {
+      position: fixed;
+      z-index: 90;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 4px 6px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34);
+    }
+    .pdf-sel-bubble.show { display: flex; }
+    .pdf-sel-bubble button {
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 12.5px;
+      padding: 5px 12px;
+    }
+
+    .text-only-ctrl.hidden { display: none; }
+
+    @media (max-width: 720px) {
+      .pdf-sidebar { width: 170px; }
+      .doc-card { padding: 20px 16px; }
+      .search-box input { width: 100px; }
     }
   </style>
 </head>
@@ -319,43 +672,105 @@
     </div>
 
     <div class="group">
-      <button id="fontDownBtn" title="Texte plus petit">A−</button>
-      <button id="fontUpBtn" title="Texte plus grand">A+</button>
-      <button id="spacingBtn" title="Espacement confort lecture">↔ Confort</button>
+      <button class="text-only-ctrl" id="fontDownBtn" title="Texte plus petit">A−</button>
+      <button class="text-only-ctrl" id="fontUpBtn" title="Texte plus grand">A+</button>
+      <button class="text-only-ctrl" id="spacingBtn" title="Espacement confort lecture">↔ Confort</button>
       <button id="themeBtn" title="Changer le thème (Crème / Clair / Sombre)">🎨 Crème</button>
       <button id="loadNewBtn">📄 Ouvrir PDF</button>
       <button id="settingsBtn" title="Paramètres">⚙</button>
     </div>
   </div>
 
-  <div class="notice-bar" id="noticeBar"></div>
-
-  <main>
-    <div class="dropzone" id="dropzone">
-      <h1>📖 Lecteur PDF &amp; Mode Lecture Calme</h1>
-      <p>
-        Glisse un fichier <strong>PDF</strong> ici, choisis un PDF de ton appareil, ou colle un texte scolaire.<br />
-        Clique sur n'importe quelle phrase pour l'écouter avec surlignage mot à mot.
-      </p>
-      <div class="drop-actions">
-        <button class="btn-primary" id="pickPdfBtn">📄 Choisir un fichier PDF</button>
-        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none" />
-        <button id="loadPasteBtn">📝 Lire le texte collé ci-dessous</button>
+  <!-- Secondary PDF Workbook Navigation Bar -->
+  <div class="pdf-toolbar" id="pdfToolbar">
+    <div class="group">
+      <button id="toggleSidebarBtn" title="Afficher / masquer les miniatures et chapitres">📑 Pages</button>
+      <span class="pdf-title-chip" id="pdfTitleChip">Document PDF</span>
+      <div class="page-nav">
+        <button id="prevPageBtn" title="Page précédente">◀</button>
+        <input type="number" class="page-input" id="pageInput" min="1" value="1" aria-label="Numéro de page" />
+        <span class="page-total" id="pageCountLabel">/ 1</span>
+        <button id="nextPageBtn" title="Page suivante">▶</button>
       </div>
-      <textarea class="paste-area" id="pasteArea" placeholder="Ou colle ici un texte en français ou en anglais…"></textarea>
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="search" id="pdfSearchInput" placeholder="Rechercher dans le PDF…" aria-label="Rechercher dans le PDF" />
+        <span class="search-status" id="pdfSearchStatus"></span>
+        <button id="searchPrevBtn" title="Résultat précédent" disabled>▲</button>
+        <button id="searchNextBtn" title="Résultat suivant" disabled>▼</button>
+      </div>
     </div>
 
-    <article class="doc-card" id="docCard">
-      <div class="doc-header">
-        <div>
-          <h2 class="doc-title" id="docTitle">Document</h2>
-          <div class="doc-meta" id="docMeta">Clique sur n'importe quelle phrase pour démarrer la lecture.</div>
-        </div>
-        <button id="backDropBtn">Charger un autre document</button>
+    <div class="group">
+      <div class="zoom-wrap" id="zoomWrap">
+        <button id="zoomOutBtn" title="Zoom arrière">−</button>
+        <span class="zoom-val" id="zoomLabel">100%</span>
+        <button id="zoomInBtn" title="Zoom avant">+</button>
+        <button id="fitWidthBtn" title="Ajuster à la largeur">↔</button>
       </div>
-      <div class="doc-body" id="docBody"></div>
-    </article>
-  </main>
+      <button id="clickReadBtn" class="active-toggle" title="Cliquer sur n'importe quel paragraphe ou encadré de la page pour le lire">👆 Clic = Lire</button>
+      <button id="viewModeBtn" title="Basculer entre la page PDF illustrée et le mode texte calme">📖 Texte calme</button>
+    </div>
+  </div>
+
+  <div class="notice-bar" id="noticeBar"></div>
+
+  <div class="pdf-sel-bubble" id="pdfSelBubble">
+    <button id="pdfSelReadBtn">▶ Lire la sélection</button>
+  </div>
+
+  <div class="workspace">
+    <!-- Visual PDF Viewer -->
+    <section class="pdf-viewer" id="pdfViewer">
+      <aside class="pdf-sidebar" id="pdfSidebar">
+        <div class="sidebar-tabs">
+          <button id="tabThumbsBtn" class="active-toggle">🖼️ Pages</button>
+          <button id="tabOutlineBtn">📑 Chapitres</button>
+        </div>
+        <div class="sidebar-body">
+          <div class="thumb-list" id="thumbList"></div>
+          <div class="outline-list" id="outlineList" style="display:none"></div>
+        </div>
+      </aside>
+
+      <div class="pdf-stage" id="pdfStage">
+        <div class="pdf-pages" id="pdfPages"></div>
+      </div>
+    </section>
+
+    <!-- Dropzone & Calm Reflow Text Mode -->
+    <main class="text-pane" id="textPane">
+      <div class="text-pane-inner">
+        <div class="dropzone" id="dropzone">
+          <h1>📖 Lecteur PDF illustré &amp; Mode Lecture Calme</h1>
+          <p>
+            Glisse un <strong>cahier ou document PDF</strong> ici (même 250+ pages avec images, cartes et exercices), choisis un PDF de ton appareil, ou colle un texte scolaire.<br />
+            Clique directement sur n'importe quel encadré ou sélectionne un passage pour l'écouter avec surlignage mot à mot sur la page!
+          </p>
+          <div class="drop-actions">
+            <button class="btn-primary" id="pickPdfBtn">📄 Choisir un fichier PDF</button>
+            <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none" />
+            <button id="loadPasteBtn">📝 Lire le texte collé ci-dessous</button>
+          </div>
+          <textarea class="paste-area" id="pasteArea" placeholder="Ou colle ici un texte en français ou en anglais…"></textarea>
+        </div>
+
+        <article class="doc-card" id="docCard">
+          <div class="doc-header">
+            <div>
+              <h2 class="doc-title" id="docTitle">Document</h2>
+              <div class="doc-meta" id="docMeta">Clique sur n'importe quelle phrase pour démarrer la lecture.</div>
+            </div>
+            <div class="group">
+              <button id="backToPdfBtn" style="display:none">🖼️ Retour à la page PDF</button>
+              <button id="backDropBtn">Charger un autre document</button>
+            </div>
+          </div>
+          <div class="doc-body" id="docBody"></div>
+        </article>
+      </div>
+    </main>
+  </div>
 
   <script type="module" src="./reader.js"></script>
 </body>

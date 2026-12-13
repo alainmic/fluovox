@@ -343,11 +343,24 @@ try {
   assert.ok(spWords.includes('verre') && spWords.includes('vert'));
   console.log(`  ✓ 5. Side Panel Writing Pad homophones verified (${spWords.slice(0, 4).join(', ')})`);
 
-  // 6. Real Binary PDF Upload inside Built-in PDF.js Reader + Theme/Font controls
+  // 6. Real Binary PDF Upload inside Built-in Visual PDF.js Workbook Viewer + Calm Text toggle
   const readerPage = await context.newPage();
   monitor(readerPage, 'reader');
   await readerPage.goto(`chrome-extension://${extId}/reader/reader.html`, { waitUntil: 'networkidle' });
   await readerPage.setInputFiles('#pdfFileInput', SAMPLE_PDF_PATH);
+  await readerPage.waitForSelector('#pdfViewer.show .pdf-page-slot[data-page="1"] canvas', { timeout: 8000 });
+  await readerPage.waitForSelector('.pdf-page-slot[data-page="1"] .textLayer span', { timeout: 8000 });
+  const visualPdfInfo = await readerPage.evaluate(() => {
+    const canvas = document.querySelector('.pdf-page-slot[data-page="1"] canvas');
+    const text = [...document.querySelectorAll('.pdf-page-slot[data-page="1"] .textLayer span')]
+      .map((s) => s.textContent)
+      .join(' ');
+    return { w: canvas?.width || 0, h: canvas?.height || 0, text };
+  });
+  assert.ok(visualPdfInfo.w > 200 && visualPdfInfo.h > 200, `Expected rendered PDF canvas, got ${visualPdfInfo.w}x${visualPdfInfo.h}`);
+  assert.ok(visualPdfInfo.text.includes('Whales travel thousands'), `Expected PDF TextLayer text, got: ${visualPdfInfo.text}`);
+  await readerPage.click('#zoomInBtn');
+  await readerPage.click('#viewModeBtn'); // Switch to Calm Text mode for current page
   await readerPage.waitForSelector('#docCard.show .sent', { timeout: 8000 });
   const pdfSents = await readerPage.$$eval('.sent', (els) => els.map((e) => e.textContent.trim()));
   assert.ok(pdfSents.length >= 2, `Expected >=2 extracted PDF sentences, got: ${pdfSents}`);
@@ -355,7 +368,7 @@ try {
   await readerPage.click('#themeBtn');
   assert.ok((await readerPage.getAttribute('body', 'class')).includes('theme-light'));
   await readerPage.click('#fontUpBtn');
-  console.log(`  ✓ 6. Real binary PDF upload parsed by PDF.js (${pdfSents.length} sentences) + theme/font controls verified`);
+  console.log(`  ✓ 6. Visual PDF.js Viewer (${visualPdfInfo.w}x${visualPdfInfo.h} canvas + TextLayer) & Calm Text mode (${pdfSents.length} sentences) verified`);
 
   // 7. Popup page + quick inline writing helper toggle (syncs live to open web tabs)
   const popupPage = await context.newPage();

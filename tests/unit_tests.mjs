@@ -16,6 +16,11 @@ import {
   mapWordBoundariesToTokens,
   estimateWordTimings
 } from '../extension/shared/text-cleaner.js';
+import {
+  extractSpatialBlocks,
+  mapSentencesToWordBoxes,
+  findBlockAtPoint
+} from '../extension/shared/pdf-layout.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
   AZURE_VOICES,
@@ -545,4 +550,42 @@ test('CWS API v2 client exchanges OAuth token, uploads, polls async status, and 
 
   const st = await fetchItemStatus({ publisherId: 'pub-123', itemId: 'item-abc', accessToken: token }, mockFetch);
   assert.equal(st.publishedItemRevisionStatus.state, 'PUBLISHED');
+});
+
+// =========================================================================
+// 8. SPATIAL PDF LAYOUT GROUPING & HIGHLIGHT BOUNDING-BOX MAPPING
+// =========================================================================
+
+test('extractSpatialBlocks keeps multi-column callout boxes separate and maps word highlight boxes', () => {
+  // Simulate a 648x783 textbook page with a left glossary sidebar AND a right main paragraph
+  // at identical Y coordinates (like Quebec school workbooks)
+  const pageW = 648;
+  const pageH = 783;
+  const tc = {
+    items: [
+      // Left sidebar (x=40..170)
+      { str: 'Hominidés', transform: [12, 0, 0, 12, 40, 680], width: 70, height: 12 },
+      { str: 'Famille de primates.', transform: [12, 0, 0, 12, 40, 662], width: 120, height: 12 },
+      // Right main column (x=230..560) at same Y!
+      { str: "L'être humain fait partie", transform: [12, 0, 0, 12, 230, 680], width: 180, height: 12 },
+      { str: 'de la grande famille.', transform: [12, 0, 0, 12, 230, 662], width: 150, height: 12 }
+    ]
+  };
+
+  const blocks = extractSpatialBlocks(tc, pageW, pageH);
+  assert.equal(blocks.length, 2, `Expected 2 separate spatial blocks, got ${blocks.length}`);
+  assert.equal(blocks[0].text, 'Hominidés Famille de primates.');
+  assert.equal(blocks[1].text, "L'être humain fait partie de la grande famille.");
+
+  // Click hit-testing inside the right main column hits block 1, not the sidebar
+  const hit = findBlockAtPoint(blocks, 260, pageH - 680);
+  assert.equal(hit?.id, blocks[1].id);
+
+  // Sentence-to-word-box mapping aligns every word to an exact bounding rect
+  const sents = splitIntoSentences(blocks[1].text);
+  const mapped = mapSentencesToWordBoxes(sents, blocks[1].wordBoxes);
+  assert.equal(mapped.length, 1);
+  assert.ok(mapped[0].sentenceRects.length >= 2, 'Two-line sentence should yield 2 merged line rects');
+  assert.ok(mapped[0].wordRects.get(0)?.length >= 1, 'First word should have a bounding box');
+  assert.ok(mapped[0].wordRects.get(2)?.[0].x >= 230, 'Mapped word box should stay in right column');
 });
