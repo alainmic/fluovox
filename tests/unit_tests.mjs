@@ -622,6 +622,60 @@ test('orderTextContentSpatially fixes out-of-order PDF stream (footers/columns) 
   assert.equal(ordered.items[1].hasEOL, true);
 });
 
+test('extractSpatialBlocks & orderTextContentSpatially never bridge 24pt sidebar gutters or interleave sideboxes with body paragraphs', () => {
+  const W = 648;
+  const H = 783;
+  const mk = (str, x, topY, h = 12, w = null) => ({
+    str,
+    transform: [h, 0, 0, h, x, H - topY - h * 0.88],
+    width: w ?? Math.max(8, str.length * h * 0.45),
+    height: h
+  });
+
+  // Reproduce tight 24pt gutter between left glossary sidebox (x=42..162) and right main column (x=186..551)
+  // plus a full-width top banner and a spanning section below (like Quebec history workbooks)
+  const tc = {
+    items: [
+      mk('Les faits', 186, 71, 44, 140),
+      mk('1. L’Église dans l’Occident médiéval', 186, 140, 18, 300),
+      // Left glossary sidebox (x=42..162)
+      mk('Souverain', 42, 149, 11, 45),
+      mk('En Occident, roi ou empereur.', 42, 162, 11, 113),
+      mk('Francs', 42, 180, 11, 29),
+      mk('Peuple germanique qui, à la fin', 42, 193.5, 11, 117),
+      mk('de l’Empire romain, s’établit sur', 42, 205.5, 11, 120),
+      mk('une partie du territoire de la', 42, 217.5, 11, 108),
+      mk('France actuelle.', 42, 229.5, 11, 60),
+      // Right main column (x=186..551) — only 24pt to the right of sidebox!
+      mk('Après la chute de l’Empire romain, l’Église renforce son pouvoir.', 186, 182.2, 12, 365),
+      mk('Elle réussit à convaincre les souverains chrétiens.', 186, 196.2, 12, 340),
+      mk('Elle met aussi en place une hiérarchie solide.', 186, 210.2, 12, 345),
+      mk('l’ensemble de la société médiévale.', 186, 224.2, 12, 172),
+      mk('La collaboration entre les souverains', 186, 244.3, 17, 328),
+      mk('Au début du Moyen Âge, la christianisation se poursuit.', 186, 267.2, 12, 275),
+      // Wide divider section below both columns
+      mk('3 Le couronnement de Charlemagne', 41, 508, 13, 175)
+    ]
+  };
+
+  const blocks = extractSpatialBlocks(tc, W, H);
+  // No block may bridge across the 24pt gutter (x=162..186)
+  for (const b of blocks) {
+    assert.ok(
+      !(b.bbox.x < 100 && b.bbox.x + b.bbox.w > 220),
+      `Block bridged across 24pt sidebar gutter: "${b.text}"`
+    );
+  }
+
+  // Ordered TextLayer items must keep all right-column paragraphs strictly contiguous (zero sidebox items in between!)
+  const ordered = orderTextContentSpatially(tc, W, H).items.map((i) => i.str);
+  const idxP1Start = ordered.findIndex((s) => s.includes('Après la chute'));
+  const idxP2End = ordered.findIndex((s) => s.includes('Au début du Moyen Âge'));
+  assert.ok(idxP1Start >= 0 && idxP2End > idxP1Start);
+  const rightSlice = ordered.slice(idxP1Start, idxP2End + 1).join(' ');
+  assert.ok(!/Peuple germanique|Francs|France actuelle/.test(rightSlice), `Sidebox leaked into right column: ${rightSlice}`);
+});
+
 test('parsePrintedToc handles single-column FR chapters, 2-column TOCs, and EN Unit badges with exact page offsets', () => {
   const W = 648;
   const H = 783;

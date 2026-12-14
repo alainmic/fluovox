@@ -93,16 +93,22 @@ function buildLineSegments(boxes) {
   for (const box of sorted) {
     let placed = false;
     // Search recent rows for a vertically aligned line segment close horizontally
-    for (let i = rows.length - 1; i >= Math.max(0, rows.length - 8); i--) {
+    for (let i = rows.length - 1; i >= Math.max(0, rows.length - 10); i--) {
       const row = rows[i];
       const avgH = row.avgH;
-      const yTol = Math.max(3.5, avgH * 0.5);
+      const minH = Math.min(avgH, box.fontH);
+      // Tight vertical tolerance so staggered lines in adjacent columns never bridge
+      const yTol = Math.max(2.6, minH * 0.36);
       if (Math.abs(box.y - row.y) > yTol) continue;
 
       const gap = box.x - row.right;
-      // Allow slight negative overlap (kerning/superscripts) up to ~2.4x font height horizontal gap
-      const maxGap = Math.max(16, avgH * 2.4);
-      if (gap >= -avgH * 1.2 && gap <= maxGap) {
+      // Normal word spacing is ~0.3-0.6x fontH; column/sidebar gutters are typically >= 16-24pt.
+      // Cap max horizontal join gap so adjacent columns/sideboxes NEVER merge into one line!
+      const maxGap = Math.min(18, Math.max(9.5, avgH * 1.15));
+      if (gap >= -avgH * 1.1 && gap <= maxGap) {
+        // Avoid gluing a tiny caption onto a big display heading across a noticeable gap
+        const sizeRatio = Math.max(avgH, box.fontH) / Math.max(1, minH);
+        if (sizeRatio > 1.75 && gap > minH * 0.6) continue;
         row.items.push(box);
         row.x = Math.min(row.x, box.x);
         row.y = Math.min(row.y, box.y);
@@ -172,6 +178,91 @@ function buildLineSegments(boxes) {
   }
 
   return rows.filter((r) => r.text.length > 0);
+}
+
+function hasVerticalCut(blocks) {
+  if (blocks.length < 2) return false;
+  const byX = [...blocks].sort((a, b) => a.x - b.x || a.y - b.y);
+  let maxRight = byX[0].right;
+  for (let i = 1; i < byX.length; i++) {
+    if (byX[i].x >= maxRight + 6) return true;
+    if (byX[i].right > maxRight) maxRight = byX[i].right;
+  }
+  return false;
+}
+
+/**
+ * Recursively order spatial blocks using Column-First Binary XY-Cut so sidebars,
+ * margin notes, glossary boxes, and multi-column body paragraphs ALWAYS stay 100%
+ * contiguous in both reading order and PDF.js TextLayer DOM selection order!
+ */
+function orderBlocksByLayout(blocks, depth = 0) {
+  if (blocks.length <= 1 || depth > 24) return blocks;
+
+  // 1. Try vertical cuts FIRST (left-to-right columns separated by a clean vertical gutter)
+  //    so stacked paragraphs in a column are NEVER interleaved with adjacent sidebar boxes!
+  const byX = [...blocks].sort((a, b) => a.x - b.x || a.y - b.y);
+  const vCols = [];
+  let curCol = [byX[0]];
+  let maxRight = byX[0].right;
+  for (let i = 1; i < byX.length; i++) {
+    const blk = byX[i];
+    if (blk.x >= maxRight + 6) {
+      vCols.push(curCol);
+      curCol = [blk];
+      maxRight = blk.right;
+    } else {
+      curCol.push(blk);
+      if (blk.right > maxRight) maxRight = blk.right;
+    }
+  }
+  vCols.push(curCol);
+  if (vCols.length > 1) {
+    return vCols.flatMap((col) => orderBlocksByLayout(col, depth + 1));
+  }
+
+  // 2. When a wide header/banner/divider bridges across columns, find horizontal cut points
+  //    and make ONE binary split at the cut that best unlocks column structure (so we never
+  //    chop a multi-column region into thin horizontal strips!).
+  const byY = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
+  const cuts = [];
+  let maxBottom = byY[0].bottom;
+  for (let i = 1; i < byY.length; i++) {
+    const blk = byY[i];
+    if (blk.y >= maxBottom - 1) {
+      cuts.push({ idx: i, gap: blk.y - maxBottom });
+      maxBottom = blk.bottom;
+    } else if (blk.bottom > maxBottom) {
+      maxBottom = blk.bottom;
+    }
+  }
+  if (cuts.length > 0) {
+    let bestCut = cuts[0];
+    let bestScore = -Infinity;
+    for (const c of cuts) {
+      const top = byY.slice(0, c.idx);
+      const bot = byY.slice(c.idx);
+      const unlocksV = (hasVerticalCut(top) ? top.length : 0) + (hasVerticalCut(bot) ? bot.length : 0);
+      const score = unlocksV * 100 + c.gap;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCut = c;
+      }
+    }
+    const topHalf = byY.slice(0, bestCut.idx);
+    const botHalf = byY.slice(bestCut.idx);
+    return [
+      ...orderBlocksByLayout(topHalf, depth + 1),
+      ...orderBlocksByLayout(botHalf, depth + 1)
+    ];
+  }
+
+  // 3. Fallback when blocks interlock in an L-shape: sort top-to-bottom, left-to-right
+  return byY.sort((a, b) => {
+    const yBand = Math.abs(a.y - b.y);
+    if (yBand > 18) return a.y - b.y;
+    return a.x - b.x;
+  });
 }
 
 /**
@@ -254,14 +345,24 @@ export function extractSpatialBlocks(textContent, pageWidth, pageHeight) {
     }
   }
 
-  // Sort blocks in natural reading order (top-to-bottom bands, left-to-right within band)
-  blocks.sort((a, b) => {
-    const yBand = Math.abs(a.y - b.y);
-    if (yBand > 24) return a.y - b.y;
-    return a.x - b.x;
-  });
+  // Separate running page headers & footers first so they never block body column gutters
+  const topHeaders = [];
+  const bodyBlocks = [];
+  const bottomFooters = [];
+  for (const blk of blocks) {
+    if (pageHeight > 0 && blk.y >= pageHeight * 0.92) bottomFooters.push(blk);
+    else if (pageHeight > 0 && blk.bottom <= pageHeight * 0.065) topHeaders.push(blk);
+    else bodyBlocks.push(blk);
+  }
 
-  return blocks.map((blk, idx) => {
+  // Order blocks via column-first XY-Cut so sidebars & multi-column layouts never interleave
+  const orderedBlocks = [
+    ...orderBlocksByLayout(topHeaders),
+    ...orderBlocksByLayout(bodyBlocks),
+    ...orderBlocksByLayout(bottomFooters)
+  ];
+
+  return orderedBlocks.map((blk, idx) => {
     const joinedLines = [];
     const wordBoxes = [];
 
