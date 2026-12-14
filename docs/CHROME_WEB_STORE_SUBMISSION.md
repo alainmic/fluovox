@@ -31,74 +31,64 @@ This creates `dist/fluovox-cws-v1.1.0.zip` (excluding `shared/local-defaults.jso
 
 ### Version française (`fr` — Langue par défaut)
 
-> Fluovox est une extension Chrome 100 % gratuite, libre (GNU GPL v3.0) et respectueuse de la vie privée qui offre une lecture vocale IA fluide (français québécois fr-CA et anglais) ainsi qu'une aide à l'écriture phonétique 100 % hors-ligne.
+> Fluovox est une extension Chrome 100 % gratuite, libre (GNU GPL v3.0) et respectueuse de la vie privée qui offre une lecture vocale IA naturelle (français québécois fr-CA et anglais) ainsi qu'une aide à l'écriture phonétique hors-ligne.
 >
-> Conçue pour les élèves, les familles, les enseignants et les orthopédagogues sur Mac, Windows, Chromebook et GoogleBook — sur les pages web, Google Docs et les documents PDF.
+> Conçue pour les élèves, les familles, les enseignants et les orthopédagogues dans Chrome — sur les pages web, Google Docs et les cahiers PDF.
 >
-> ✨ FONCTIONNALITÉS PRINCIPALES
+> FONCTIONNALITÉS PRINCIPALES
 >
-> • Voix neuronales fluides (Québec fr-CA & Anglais) :
->   - Azure Neural TTS (Sylvie, Thierry, Antoine, Jean, Clara, Liam…) avec surlignage mot à mot exact à la milliseconde et quota gratuit de 500 000 caractères/mois (F0).
->   - IA Locale intégrée dans Chrome (Piper WebAssembly) : aucune installation externe, 100 % hors-ligne après un premier téléchargement.
->   - Voix système de l'appareil en secours automatique, sans compte requis.
+> • Voix neuronales naturelles (français québécois et anglais) :
+>   - Synthèse vocale Azure Neural TTS (avec sa propre clé gratuite F0 de 500 000 caractères/mois) et surlignage mot à mot synchronisé à la milliseconde.
+>   - IA locale intégrée dans Chrome (Piper WebAssembly) fonctionnant entièrement hors-ligne après un premier téléchargement, avec secours automatique sur les voix système.
 >
-> • Contrôle rapide de la vitesse par langue :
->   - Curseur fluide (0,60x à 1,80x) et préréglages en un clic, avec vitesses mémorisées séparément pour le français (1,00x) et l'anglais langue seconde (0,85x).
+> • Vitesse réglable et mémorisée par langue :
+>   - Curseur fluide (0,60x à 1,80x) et préréglages rapides, avec vitesses enregistrées séparément pour le français et l'anglais langue seconde.
 >
-> • Aide à l'écriture phonétique 100 % hors-ligne :
->   - Reconnaît l'orthographe phonétique en moins de 5 ms (ex. farmasi → pharmacie, wazo → oiseau, bikoz → because, frend → friend).
->   - Indices visuels pour les homophones (ex. ver 🪱 / verre 🥛 / vert 🟩 / vers ➡️), écoute au survol (🔊), écho de phrase après un point et interrupteur rapide dans le menu de l'extension.
+> • Aide à l'écriture phonétique hors-ligne :
+>   - Suggère instantanément la bonne orthographe à partir d'une écriture phonétique (ex. « farmasi » → « pharmacie »), avec indices visuels pour distinguer les homophones, écoute au survol, écho de phrase après un point et interrupteur rapide dans le menu.
 >
-> • Lecteur PDF illustré & cahiers scolaires interactifs (100 % local) :
->   - Affiche les pages PDF originales avec toutes leurs illustrations, cartes, encadrés et tableaux (y compris les cahiers de 250+ pages et les pages pivotées).
->   - Sélection fluide par colonne/encadré, clic-pour-lire, surlignage mot à mot directement sur la page, détection automatique de la table des matières, recherche plein texte et bibliothèque hors-ligne « Mes cahiers récents » avec reprise automatique à la dernière page.
->   - Mode « ✏️ Répondre » : tape tes réponses directement sur le cahier avec l'aide à l'écriture phonétique hors-ligne, coche (✓ / ✗ / ○), surligne et exporte uniquement les pages de la semaine en PDF prêt à remettre — 100 % hors-ligne, sans téléversement.
->   - Ouverture en 1 clic depuis un PDF déjà ouvert dans Chrome + mode Texte calme (Crème / Clair / Sombre).
->
-> • Google Docs & confort de lecture :
->   - Barre flottante déplaçable (même lorsqu'elle est réduite en icône discrète à opacité réglable), bandeau karaoké flottant et mode sombre automatique aligné sur le thème système / Chrome.
+> • Lecteur PDF illustré et cahiers interactifs (100 % local) :
+>   - Affiche les pages PDF originales avec leurs illustrations, cartes, encadrés, tableaux et pages pivotées.
+>   - Sélection fluide par colonne, clic-pour-lire, surlignage mot à mot directement sur la page, table des matières automatique, recherche plein texte et bibliothèque hors-ligne « Mes cahiers récents ».
+>   - Mode « Répondre » : tape tes réponses directement sur le cahier avec le prédicteur phonétique, ajoute des coches ou du surlignage et exporte les pages choisies en PDF prêt à remettre, sans aucun téléversement.
+>   - Ouverture en un clic depuis un PDF ouvert dans Chrome et mode Texte calme (Crème / Clair / Sombre).
 >
 > • Prêt pour les écoles et respectueux de la vie privée (Loi 25) :
 >   - Zéro compte élève, zéro publicité, zéro télémétrie.
->   - Déploiement scolaire via Google Admin Console / MDM (clés Azure scolaires verrouillées et mode examen 100 % hors-ligne).
+>   - Prise en charge de Google Admin Console et des stratégies MDM (clés Azure scolaires verrouillées et mode examen hors-ligne).
 >
-> 🔊 Écouter les démos vidéo : https://alainmic.github.io/fluovox/demos.html
-> 🏫 Guides écoles & déploiement TI : https://alainmic.github.io/fluovox/
+> Démonstrations vidéo avec audio : https://alainmic.github.io/fluovox/demos.html
+> Guides écoles et déploiement TI : https://alainmic.github.io/fluovox/
 
 ### English Version (`en`)
 
-> Fluovox is a 100% free, open-source (GNU GPL v3.0), privacy-first bilingual Chrome extension (Canadian French fr-CA & English) providing fluent AI read-aloud and 100% offline phonetic writing support.
+> Fluovox is a 100% free, open-source (GNU GPL v3.0), privacy-first bilingual Chrome extension (Canadian French and English) providing natural AI read-aloud and offline phonetic writing support.
 >
-> Built for students, families, educators, and learning specialists on Mac, Windows, Chromebook, and GoogleBook — across web pages, Google Docs, and PDFs.
+> Built for students, families, educators, and learning specialists in Chrome — across web pages, Google Docs, and PDF workbooks.
 >
-> ✨ KEY FEATURES
+> KEY FEATURES
 >
-> • Fluent AI Voices (Canadian French & English):
->   - Azure Neural TTS (Sylvie, Thierry, Antoine, Clara, Liam, Jenny, Ava…) with exact millisecond word-by-word highlighting and 500,000 free characters/month (Free F0 tier).
->   - Built-in In-Browser Local AI (Piper WebAssembly): zero external software to install, 100% offline after a one-time download.
->   - Automatic fallback to built-in device system voices — works immediately with no account.
+> • Natural AI Voices (Canadian French and English):
+>   - Supports Azure Neural TTS (using your own free F0 tier key with 500,000 characters/month) with exact millisecond word-by-word highlighting.
+>   - Built-in local AI inside Chrome (Piper WebAssembly) that works completely offline after a one-time voice download, plus automatic fallback to device system voices.
 >
 > • Per-Language Reading Speed Memory:
->   - Smooth speed slider (0.60x–1.80x) and one-click presets with separate saved speeds for French (1.00x) and English / ESL (0.85x).
+>   - Smooth speed slider (0.60x to 1.80x) and quick presets with separate saved speeds for French and English / ESL.
 >
-> • 100% Offline Phonetic Writing Helper:
->   - Instant (<5 ms) phonetic spelling suggestions (e.g., bikoz → because, frend → friend, farmasi → pharmacie, wazo → oiseau).
->   - Visual emoji homophone clues (their / there / they're, ver / verre / vert / vers), hover-to-hear (🔊), optional sentence echo-back on punctuation, and a one-click ON/OFF switch right in the extension menu.
+> • Offline Phonetic Writing Helper:
+>   - Instant phonetic spelling suggestions (e.g., "bikoz" → "because"), visual meaning clues for common homophones, hover-to-hear pronunciation, optional sentence echo-back on punctuation, and a quick toggle in the extension menu.
 >
-> • Visual PDF Workbook Viewer & Interactive Answering (100% Local):
->   - Renders original illustrated PDF workbooks (250+ pages, diagrams, maps, rotated spreads) with crisp column-aware selection, click-to-read, synchronized word-by-word page highlighting, automatic Table of Contents chapter browsing, full-text search, and an offline "Recent Workbooks" library that resumes your last page.
->   - "✏️ Answer" mode: type directly on workbook lines with the offline phonetic writing helper, stamp checkmarks (✓ / ✗ / ○), highlight passages, and export only this week's assigned pages (or a custom range) as a clean PDF ready to turn in — 100% offline, zero uploads.
->   - One-click open from an active Chrome PDF tab + instant Calm Text view (Cream / Light / Dark).
+> • Visual PDF Workbook Viewer and Interactive Answering (100% Local):
+>   - Renders original illustrated PDF workbooks with column-aware text selection, click-to-read, synchronized word-by-word page highlighting, automatic Table of Contents navigation, full-text search, and an offline "Recent Workbooks" library.
+>   - "Answer" mode lets students type directly on workbook lines with phonetic word prediction, place checkmarks, highlight passages, and export selected pages as a clean PDF ready to submit — entirely offline with zero uploads.
+>   - One-click open from an active Chrome PDF tab plus a Calm Text view (Cream / Light / Dark).
 >
-> • Google Docs & Reading Comfort:
->   - Movable floating toolbar (draggable even when collapsed into a subtle adjustable-opacity icon), live karaoke strip, and automatic Dark Mode matching your system / Chrome theme.
+> • School-Ready and Privacy-First:
+>   - Zero student accounts, zero ads, and zero telemetry or tracking.
+>   - Chrome Enterprise and Google Admin Console policy support for locked school Azure credentials and offline Exam Mode.
 >
-> • School-Ready & Privacy-First:
->   - Zero student accounts, zero ads, zero telemetry or tracking.
->   - Chrome Enterprise / Google Admin Console MDM support (locked school Azure keys and 100% offline Exam Mode).
->
-> 🔊 Watch audio demos: https://alainmic.github.io/fluovox/demos.html
-> 🏫 School & IT deployment guides: https://alainmic.github.io/fluovox/
+> Watch audio demos: https://alainmic.github.io/fluovox/demos.html
+> School and IT deployment guides: https://alainmic.github.io/fluovox/
 
 ---
 
