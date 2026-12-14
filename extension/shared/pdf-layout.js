@@ -181,12 +181,17 @@ function buildLineSegments(boxes) {
         row.bottom = Math.max(row.bottom, box.bottom);
         row.w = row.right - row.x;
         row.h = row.bottom - row.y;
-        row.avgH = (row.avgH * (row.items.length - 1) + box.fontH) / row.items.length;
+        // Weight line font height by character count so a 1-char large question number ("1" 15pt)
+        // or tiny superscript ("³" 6pt) never biases the line's font height and splits line 1 from line 2!
+        const boxWeight = Math.max(1, box.str.trim().length);
+        row.avgH = (row.avgH * row.charWeight + box.fontH * boxWeight) / (row.charWeight + boxWeight);
+        row.charWeight += boxWeight;
         placed = true;
         break;
       }
     }
     if (!placed) {
+      const boxWeight = Math.max(1, box.str.trim().length);
       rows.push({
         items: [box],
         x: box.x,
@@ -195,13 +200,56 @@ function buildLineSegments(boxes) {
         h: box.h,
         right: box.right,
         bottom: box.bottom,
-        avgH: box.fontH
+        avgH: box.fontH,
+        charWeight: boxWeight
       });
     }
   }
 
-  // Sort items within each line left-to-right and build line text + per-word boxes
+  // Merge fill-in-the-blank sentence fragments split by a blank answer line ("___") on the exact same
+  // baseline (e.g. "a) Montréal est située au _____ de Laval."), while NEVER bridging aligned 2-column prose.
+  const countAlignedAtX = (targetX, targetY) => {
+    let cnt = 0;
+    for (const r of rows) {
+      if (Math.abs(r.x - targetX) <= 4 && Math.abs(r.y - targetY) <= 140) cnt++;
+    }
+    return cnt;
+  };
+  rows.sort((a, b) => (Math.abs(a.y - b.y) > 2.2 ? a.y - b.y : a.x - b.x));
+  const mergedRows = [];
   for (const row of rows) {
+    const prev = mergedRows[mergedRows.length - 1];
+    if (prev && Math.abs(prev.y - row.y) <= 2.2) {
+      const gap = row.x - prev.right;
+      const sizeRatio = Math.max(prev.avgH, row.avgH) / Math.max(1, Math.min(prev.avgH, row.avgH));
+      const prevStr = prev.items.map((it) => it.str).join('').trim();
+      const nextStr = row.items.map((it) => it.str).join('').trim();
+      const isFillBlankContinuation =
+        gap > 14 &&
+        gap <= 115 &&
+        sizeRatio <= 1.15 &&
+        prevStr.length >= 8 &&
+        !/[.!?:;»)"]$/.test(prevStr) &&
+        /^[\p{Ll}]/u.test(nextStr) &&
+        countAlignedAtX(row.x, row.y) < 3;
+      if (isFillBlankContinuation) {
+        prev.items.push(...row.items);
+        prev.x = Math.min(prev.x, row.x);
+        prev.y = Math.min(prev.y, row.y);
+        prev.right = Math.max(prev.right, row.right);
+        prev.bottom = Math.max(prev.bottom, row.bottom);
+        prev.w = prev.right - prev.x;
+        prev.h = prev.bottom - prev.y;
+        prev.avgH = (prev.avgH * prev.charWeight + row.avgH * row.charWeight) / (prev.charWeight + row.charWeight);
+        prev.charWeight += row.charWeight;
+        continue;
+      }
+    }
+    mergedRows.push(row);
+  }
+
+  // Sort items within each line left-to-right and build line text + per-word boxes
+  for (const row of mergedRows) {
     row.items.sort((a, b) => a.x - b.x);
     const parts = [];
     const wordBoxes = [];
@@ -242,7 +290,7 @@ function buildLineSegments(boxes) {
     row.wordBoxes = wordBoxes;
   }
 
-  return rows.filter((r) => r.text.length > 0);
+  return mergedRows.filter((r) => r.text.length > 0);
 }
 
 function hasVerticalCut(blocks) {
@@ -379,13 +427,16 @@ export function extractSpatialBlocks(textContent, pageWidth, pageHeight, viewpor
       // column-1 table cell across a cell-border gap (which would block column XY-Cut!)
       if (blk.w > 180 && line.w < blk.w * 0.52 && vGap > avgH * 0.55) continue;
 
-      // Don't merge across an indented/shifted separate box
-      const leftDiff = Math.abs(line.x - blk.x);
+      // Don't merge across an indented/shifted separate box (supports left-, center-, right-aligned,
+      // and image-wrap continuations aligned with the immediately preceding line!)
+      const leftDiff = Math.min(Math.abs(line.x - blk.x), Math.abs(line.x - lastLine.x));
+      const rightDiff = Math.min(Math.abs(line.right - blk.right), Math.abs(line.right - lastLine.right));
       const centerDiff = Math.abs((line.x + line.right) / 2 - (blk.x + blk.right) / 2);
       const maxAllowedShift = Math.max(36, avgH * 3.5);
-      if (leftDiff > maxAllowedShift && centerDiff > maxAllowedShift) continue;
+      if (leftDiff > maxAllowedShift && rightDiff > maxAllowedShift && centerDiff > maxAllowedShift) continue;
 
-      const score = Math.abs(vGap) + leftDiff * 0.25;
+      const alignDiff = Math.min(leftDiff, rightDiff, centerDiff);
+      const score = Math.abs(vGap) + alignDiff * 0.25;
       if (score < bestScore) {
         bestScore = score;
         bestBlock = blk;
