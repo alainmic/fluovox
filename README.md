@@ -1,5 +1,8 @@
 # Fluovox — Bilingual AI Reading Assistant (FR-QC / EN)
 
+[![Install on Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Fluovox-1a73e8?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ckdnehlghpfiiebppplbifodfcbihbaa)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)](LICENSE)
+
 A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading and writing assistant built as a zero-install Chrome Extension (Manifest V3) that works across **Mac, Windows, and GoogleBook / ChromeOS** — on web pages, **Google Docs**, and **PDFs**. Fluovox takes full advantage of modern neural AI speech while protecting student privacy (no licensing fees, no accounts, no telemetry, and a built-in 100% offline mode).
 
 ## Key Features
@@ -44,11 +47,17 @@ A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading 
 
 ---
 
-## Install in Chrome (Mac, Windows, or GoogleBook — No Build Step)
+## Install in Chrome (Mac, Windows, Chromebook, or GoogleBook)
 
+### Option 1 — Chrome Web Store (Recommended)
+1. Open **[Fluovox on the Chrome Web Store](https://chromewebstore.google.com/detail/ckdnehlghpfiiebppplbifodfcbihbaa)** and click **Add to Chrome**.
+2. *(Recommended for local PDFs)* Open `chrome://extensions` → **Details** on Fluovox → enable **Allow access to file URLs**.
+3. Pin **Fluovox** in the Chrome toolbar.
+
+### Option 2 — Load Unpacked from Source (Developers — No Build Step)
 1. Clone this repository:
    ```bash
-   git clone git@github.com:alainmic/fluovox.git
+   git clone https://github.com/alainmic/fluovox.git
    ```
 2. Open Chrome and go to `chrome://extensions`.
 3. Enable **Developer mode** (top right).

@@ -6,7 +6,7 @@
 
 Built as a modern, calm, zero-install assistive solution, Fluovox takes full advantage of **modern AI speech advancements** (natural neural prosody, authentic Quebec French and English fluency, and millisecond-accurate word highlighting) **while strictly protecting student privacy** (zero student accounts, zero tracking or telemetry, no document storage, and a built-in **100% offline mode**).
 
-**Zero licensing fees, zero per-seat subscriptions, and zero vendor lock-in:** the extension, built-in PDF reader, offline phonetic word predictor, in-browser Local AI voices (Piper), and OS system voices are **completely free** for families, therapists, and entire school districts. The full source code is publicly auditable at [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
+**Zero licensing fees, zero per-seat subscriptions, and zero vendor lock-in:** the extension, built-in PDF reader, offline phonetic word predictor, in-browser Local AI voices (Piper), and OS system voices are **completely free** for families, therapists, and entire school districts. Install directly from the **[Chrome Web Store](https://chromewebstore.google.com/detail/ckdnehlghpfiiebppplbifodfcbihbaa)**, or audit the full open-source code at [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
 
 It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and GoogleBook**—with no desktop companion apps required—supporting **web pages, Google Docs, Google Classroom, and PDFs**.
 

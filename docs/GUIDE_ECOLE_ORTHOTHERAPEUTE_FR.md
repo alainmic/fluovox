@@ -6,7 +6,7 @@
 
 Pensée comme une solution d'aide technologique moderne, fluide et sans distraction, Fluovox tire pleinement parti des **avancées récentes de l'intelligence artificielle vocale** (voix neuronales fluides, prosodie naturelle et synchronisation mot à mot à la milliseconde) **tout en protégeant strictement la vie privée de l'élève** (aucun compte requis, aucune collecte de données, aucune conservation de textes, et un mode **100 % hors-ligne** intégré).
 
-**Aucun frais de licence, aucun abonnement par élève et aucun verrouillage fournisseur :** l'extension, le lecteur PDF intégré, le prédicteur phonétique hors-ligne, l'IA vocale locale (Piper) et les voix système sont **entièrement gratuits** pour les familles, les intervenants et les écoles. Le code source complet est public et vérifiable sur [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
+**Aucun frais de licence, aucun abonnement par élève et aucun verrouillage fournisseur :** l'extension, le lecteur PDF intégré, le prédicteur phonétique hors-ligne, l'IA vocale locale (Piper) et les voix système sont **entièrement gratuits** pour les familles, les intervenants et les écoles. L'extension est disponible en 1 clic sur le **[Chrome Web Store](https://chromewebstore.google.com/detail/ckdnehlghpfiiebppplbifodfcbihbaa)**, et le code source complet est public et vérifiable sur [github.com/alainmic/fluovox](https://github.com/alainmic/fluovox).
 
 Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windows, Chromebook et GoogleBook**, directement dans les outils scolaires quotidiens (**Google Docs, fichiers PDF, Google Classroom et portails web**).
 
