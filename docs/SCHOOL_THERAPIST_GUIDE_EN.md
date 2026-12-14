@@ -80,6 +80,8 @@ It runs directly inside **Google Chrome** across **Mac, Windows, Chromebook, and
   - **Azure Neural TTS Mode (Default):** Only the active sentence is sent over encrypted TLS to **Microsoft Azure Canada Central (Toronto)** for immediate audio synthesis. No student text is stored by Fluovox.
 - **Cross-Platform & Zero Admin Install:** Runs identically in Chrome on **macOS, Windows, Chromebook, and GoogleBook** (loadable via Chrome Extension policies or developer mode).
 
+> **Note on Chrome Web Store Installs (Enhanced Safe Browsing):** On personal Chrome profiles with *Enhanced Safe Browsing* enabled, Chrome may show a standard prompt stating *"This extension is not trusted by Enhanced Safe Browsing."* Google automatically displays this notice for all newly created Chrome Web Store publisher accounts during their first few months—it does not indicate malware or a security issue. Simply click **Continue to install** to proceed. Devices managed by a school via **Google Admin Console** do not see this prompt.
+
 ---
 
 ## 5. School Administration & Centralized Deployment (Google Admin Console & MDM)

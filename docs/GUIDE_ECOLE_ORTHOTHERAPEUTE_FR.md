@@ -80,6 +80,8 @@ Elle fonctionne **sans aucune installation logicielle externe** sur **Mac, Windo
   - **Mode Azure Neural TTS (défaut) :** Seule la phrase en cours de lecture est transmise de façon chiffrée (TLS) au point de terminaison **Microsoft Azure Canada Central (Toronto)** pour générer l'audio immédiatement. Les données restent hébergées au Canada.
 - **Déploiement multiplateforme sans droits administrateur :** Fonctionne dans Google Chrome sur **macOS, Windows, Chromebook et GoogleBook**.
 
+> **Note sur l'installation via Chrome Web Store (Navigation sécurisée renforcée) :** Si la *Navigation sécurisée renforcée* (*Enhanced Safe Browsing*) est activée dans Chrome, un message standard *« Cette extension n'est pas approuvée par la navigation sécurisée renforcée »* peut apparaître lors d'une installation personnelle. Il s'agit d'un avis automatique appliqué par Google à tous les nouveaux éditeurs du Chrome Web Store pendant leurs premiers mois — cela n'indique aucun problème de sécurité. Il suffit de cliquer sur **Poursuivre l'installation**. Sur les appareils scolaires gérés via la **Google Admin Console**, cet avis n'apparaît pas.
+
 ---
 
 ## 5. Administration scolaire et déploiement centralisé (Google Admin Console & MDM)
