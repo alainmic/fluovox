@@ -414,6 +414,68 @@ try {
   assert.ok((await readerPage.getAttribute('body', 'class')).includes('theme-light'));
   await readerPage.click('#fontUpBtn');
 
+  // 6a. Phase 2: Digital Workbook Answering (text + offline phonetic predictor, checkmark, highlight, IndexedDB restore, local PDF export)
+  await readerPage.click('#backToPdfBtn');
+  await readerPage.waitForSelector('.pdf-page-slot[data-page="1"] .pdf-ann-layer', { timeout: 8000 });
+  await readerPage.click('#annotateModeBtn');
+  await readerPage.waitForSelector('#annToolbar.show', { timeout: 4000 });
+
+  const annLayerBox = await readerPage.locator('.pdf-page-slot[data-page="1"] .pdf-ann-layer').boundingBox();
+  assert.ok(annLayerBox && annLayerBox.width > 200, 'Expected visible annotation layer');
+
+  // Click on page to drop a text box and test offline FR phonetic prediction ("farmasi" -> "pharmacie" via Alt+1)
+  await readerPage.mouse.click(annLayerBox.x + 120, annLayerBox.y + 220);
+  await readerPage.waitForSelector('.ann-textarea', { timeout: 4000 });
+  await readerPage.keyboard.type('Je vais a la farmasi', { delay: 10 });
+  await readerPage.waitForSelector('#readerWaPopup.show .rwa-word', { timeout: 6000 });
+  const rwaTop = await readerPage.textContent('#readerWaPopup .rwa-word');
+  assert.equal(rwaTop.trim(), 'pharmacie');
+  await readerPage.keyboard.press('Alt+1');
+  const typedAnswer = await readerPage.inputValue('.ann-textarea');
+  assert.ok(typedAnswer.includes('pharmacie'), `Expected phonetic prediction insertion, got "${typedAnswer}"`);
+
+  // Stamp a checkmark ✓
+  await readerPage.click('.ann-tool-btn[data-tool="check"]');
+  await readerPage.mouse.click(annLayerBox.x + 80, annLayerBox.y + 300);
+  await readerPage.waitForSelector('.ann-stamp', { timeout: 4000 });
+
+  // Draw a translucent study highlight
+  await readerPage.click('.ann-tool-btn[data-tool="highlight"]');
+  await readerPage.mouse.move(annLayerBox.x + 100, annLayerBox.y + 360);
+  await readerPage.mouse.down();
+  await readerPage.mouse.move(annLayerBox.x + 260, annLayerBox.y + 382, { steps: 6 });
+  await readerPage.mouse.up();
+  await readerPage.waitForSelector('.ann-highlight', { timeout: 4000 });
+
+  // Wait for automatic IndexedDB persistence, return to library shelf, reopen, and verify all 3 annotations restore!
+  await readerPage.waitForFunction(() => /Enregistré|Saved/.test(document.getElementById('annSaveStatus')?.textContent || ''), { timeout: 6000 });
+  await readerPage.click('#libraryHomeBtn');
+  await readerPage.waitForSelector('#librarySection.show .library-card', { timeout: 8000 });
+  await readerPage.click('#libraryGrid .library-card');
+  await readerPage.waitForSelector('.pdf-page-slot[data-page="1"][data-rendered="1"]', { timeout: 10000 });
+  await readerPage.waitForSelector('.ann-textarea', { timeout: 6000 });
+  const restoredCounts = await readerPage.evaluate(() => ({
+    text: document.querySelector('.ann-textarea')?.value || '',
+    stamps: document.querySelectorAll('.ann-stamp').length,
+    highlights: document.querySelectorAll('.ann-highlight').length
+  }));
+  assert.ok(restoredCounts.text.includes('pharmacie'), `Restored answer text missing: ${JSON.stringify(restoredCounts)}`);
+  assert.equal(restoredCounts.stamps, 1);
+  assert.equal(restoredCounts.highlights, 1);
+
+  // Trigger offline filled-PDF export (answered pages only) and verify valid %PDF- bytes download
+  await readerPage.click('#annotateModeBtn');
+  await readerPage.waitForSelector('#annExportPagesBtn:not([disabled])', { timeout: 4000 });
+  const [download] = await Promise.all([
+    readerPage.waitForEvent('download', { timeout: 15000 }),
+    readerPage.click('#annExportPagesBtn')
+  ]);
+  const dlPath = await download.path();
+  assert.ok(dlPath, 'Expected downloaded filled PDF path');
+  const dlHeader = fs.readFileSync(dlPath).subarray(0, 5).toString('ascii');
+  assert.equal(dlHeader, '%PDF-', `Downloaded file must start with %PDF-, got "${dlHeader}"`);
+  console.log(`  ✓ 6a. Phase 2 Digital Workbook Answering verified (phonetic Alt+1, ✓ stamp, highlight, IndexedDB restore, ${download.suggestedFilename()})`);
+
   // 6b. Direct-open active Chrome PDF URLs (HTTP CORS-open, HTTP CORS-restricted auto-load, and local file:// 1-click grant card)
   const directPdfPage = await context.newPage();
   monitor(directPdfPage, 'reader-direct-url');

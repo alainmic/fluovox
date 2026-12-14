@@ -33,6 +33,21 @@ import {
   unwrapChromeNativePdfUrl
 } from '../extension/shared/pdf-url.js';
 import { buildLibraryId, formatBytes } from '../extension/shared/pdf-library.js';
+import {
+  normalizeAnnotation,
+  getAnnotatedPageNumbers,
+  countAnnotations,
+  saveWorkbookAnnotations,
+  loadWorkbookAnnotations,
+  deleteWorkbookAnnotations
+} from '../extension/shared/pdf-annotations.js';
+import {
+  hexToRgbComponents,
+  sanitizeForWinAnsi,
+  viewportPointToPdf,
+  exportAnnotatedPdfBytes
+} from '../extension/shared/pdf-export.js';
+import { PDFDocument, degrees } from '../extension/vendor/pdf-lib/pdf-lib.esm.min.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
   AZURE_VOICES,
@@ -1036,4 +1051,84 @@ test('isPdfTab & resolvePdfOpenTarget detect web, file://, and Google Drive PDFs
   assert.equal(formatBytes(138 * 1024 * 1024, 'en'), '138 MB');
   assert.equal(formatBytes(2500 * 1024, 'fr'), '2.4 Mo');
   assert.equal(formatBytes(42 * 1024, 'fr'), '42 Ko');
+});
+
+// =========================================================================
+// 10. DIGITAL WORKBOOK ANNOTATIONS & LOCAL OFFLINE PDF EXPORT (PHASE 2)
+// =========================================================================
+
+test('pdf-annotations normalizes, counts, and persists workbook annotations cleanly', async () => {
+  const key = 'UnitTestWorkbook.pdf::12';
+  const pages = {
+    2: [
+      normalizeAnnotation({ kind: 'text', x: 100, y: 200, w: 220, text: 'Le Paléolithique', fontSize: 13, color: '#1d4ed8' }),
+      normalizeAnnotation({ kind: 'text', x: 50, y: 50, w: 120, text: '   ', fontSize: 13, color: '#1d4ed8' }), // empty -> pruned
+      normalizeAnnotation({ kind: 'stamp', symbol: 'check', x: 80, y: 140, size: 16, color: '#15803d' })
+    ],
+    5: [
+      normalizeAnnotation({ kind: 'highlight', x: 120, y: 300, w: 180, h: 18, color: '#fde047' })
+    ]
+  };
+
+  assert.deepEqual(getAnnotatedPageNumbers(pages), [2, 5]);
+  assert.equal(countAnnotations(pages), 3);
+
+  await saveWorkbookAnnotations(key, pages);
+  const loaded = await loadWorkbookAnnotations(key);
+  assert.deepEqual(getAnnotatedPageNumbers(loaded), [2, 5]);
+  assert.equal(loaded[2].length, 2);
+  assert.equal(loaded[2][0].text, 'Le Paléolithique');
+
+  await deleteWorkbookAnnotations(key);
+  const afterDel = await loadWorkbookAnnotations(key);
+  assert.deepEqual(getAnnotatedPageNumbers(afterDel), []);
+});
+
+test('pdf-export maps all 4 rotations accurately, sanitizes French WinAnsi, and exports both full & annotated-only PDFs', async () => {
+  // Color & French WinAnsi preservation
+  const [r, g, b] = hexToRgbComponents('#1d4ed8');
+  assert.ok(r > 0.1 && r < 0.12 && b > 0.84);
+  const safe = sanitizeForWinAnsi('L’œuf à Québec : « très bien » — 100% 🚀');
+  assert.ok(safe.includes("L'œuf à Québec : « très bien » - 100%"));
+  assert.ok(!safe.includes('🚀'));
+
+  // Viewport -> PDF coordinate transform across all 4 rotations
+  const box = { x: 0, y: 0, width: 600, height: 800 };
+  assert.deepEqual(viewportPointToPdf(100, 150, box, 0), { x: 100, y: 650 });
+  assert.deepEqual(viewportPointToPdf(100, 150, box, 90), { x: 150, y: 100 });
+  assert.deepEqual(viewportPointToPdf(100, 150, box, 180), { x: 500, y: 150 });
+  assert.deepEqual(viewportPointToPdf(100, 150, box, 270), { x: 450, y: 700 });
+
+  // Build a real 3-page test PDF (page 2 rotated 90 degrees like Satellite Outils pages)
+  const src = await PDFDocument.create();
+  src.addPage([600, 800]);
+  const p2 = src.addPage([600, 800]);
+  p2.setRotation(degrees(90));
+  src.addPage([600, 800]);
+  const srcBytes = await src.save();
+
+  const annotations = {
+    1: [
+      { id: 't1', kind: 'text', x: 90, y: 120, w: 220, text: 'Réponse : Les premières civilisations à Québec.', fontSize: 13, color: '#1d4ed8' },
+      { id: 's1', kind: 'stamp', symbol: 'check', x: 70, y: 200, size: 16, color: '#15803d' },
+      { id: 's2', kind: 'stamp', symbol: 'cross', x: 110, y: 200, size: 16, color: '#dc2626' },
+      { id: 's3', kind: 'stamp', symbol: 'circle', x: 150, y: 200, size: 16, color: '#1d4ed8' },
+      { id: 'h1', kind: 'highlight', x: 90, y: 90, w: 200, h: 18, color: '#fde047' }
+    ],
+    2: [
+      { id: 't2', kind: 'text', x: 140, y: 180, w: 200, text: 'Note sur page pivotée 90° !', fontSize: 12, color: '#0f172a' }
+    ]
+  };
+
+  // 1) Full workbook export preserves all 3 pages
+  const full = await exportAnnotatedPdfBytes(srcBytes, annotations, { onlyAnnotatedPages: false });
+  assert.equal(full.exportedPages, 3);
+  const fullDoc = await PDFDocument.load(full.bytes);
+  assert.equal(fullDoc.getPageCount(), 3);
+
+  // 2) Annotated-pages-only export extracts only the 2 answered pages
+  const subset = await exportAnnotatedPdfBytes(srcBytes, annotations, { onlyAnnotatedPages: true });
+  assert.equal(subset.exportedPages, 2);
+  const subsetDoc = await PDFDocument.load(subset.bytes);
+  assert.equal(subsetDoc.getPageCount(), 2);
 });

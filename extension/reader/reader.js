@@ -21,6 +21,7 @@ import {
   getWorkbookFromLibrary,
   deleteWorkbookFromLibrary
 } from '../shared/pdf-library.js';
+import { createPdfAnnotator } from './pdf-annotator.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdfjs/pdf.worker.min.mjs');
 
@@ -58,6 +59,7 @@ const el = {
   zoomInBtn: document.getElementById('zoomInBtn'),
   fitWidthBtn: document.getElementById('fitWidthBtn'),
   clickReadBtn: document.getElementById('clickReadBtn'),
+  annotateModeBtn: document.getElementById('annotateModeBtn'),
   viewModeBtn: document.getElementById('viewModeBtn'),
 
   pdfSelBubble: document.getElementById('pdfSelBubble'),
@@ -104,6 +106,7 @@ let uiLang = 'fr';
 let currentTheme = 'cream';
 let fontSize = 21;
 let wideSpacing = false;
+let currentSettings = {};
 
 // Mode: 'empty' | 'pdf' | 'calm'
 let viewMode = 'empty';
@@ -166,6 +169,31 @@ let state = {
 
 const isEn = () => uiLang === 'en';
 
+const annotator = createPdfAnnotator({
+  getPdfDoc: () => pdfDoc,
+  getPdfScale: () => pdfScale,
+  getPdfTitle: () => pdfTitle,
+  getWorkbookKey: () => pdfStorageKey,
+  getCurrentPage: () => currentPage,
+  getPageSlots: () => pageSlots,
+  getUiLang: () => uiLang,
+  getSettings: () => currentSettings,
+  getLanguageMode: () => state.languageMode || 'auto',
+  showNotice: (msg, ms) => showNotice(msg, ms),
+  onModeChanged: (isAnnotating) => {
+    if (isAnnotating) {
+      hidePdfSelectionBubble();
+      window.getSelection()?.removeAllRanges();
+      for (const entry of pageSlots.values()) {
+        if (entry.hoverBox) entry.hoverBox.style.display = 'none';
+      }
+      el.clickReadBtn.classList.remove('active-toggle');
+    } else {
+      el.clickReadBtn.classList.toggle('active-toggle', clickToRead);
+    }
+  }
+});
+
 function showNotice(msg, autoHideMs = 0) {
   if (!msg) {
     el.noticeBar.classList.remove('show');
@@ -197,6 +225,8 @@ function updateToolbarVisibility() {
   el.textPane.classList.toggle('hidden', inPdfVisual);
   el.zoomWrap.style.display = inPdfVisual ? 'inline-flex' : 'none';
   el.clickReadBtn.style.display = inPdfVisual ? 'inline-flex' : 'none';
+  if (el.annotateModeBtn) el.annotateModeBtn.style.display = inPdfVisual ? 'inline-flex' : 'none';
+  if (!inPdfVisual && annotator.isActive()) annotator.setActive(false);
   el.backToPdfBtn.style.display = hasPdf && inCalmText ? 'inline-flex' : 'none';
 
   document.querySelectorAll('.text-only-ctrl').forEach((btn) => {
@@ -394,6 +424,7 @@ function cleanupPdfViewer() {
   el.searchPrevBtn.disabled = true;
   el.searchNextBtn.disabled = true;
   hidePdfSelectionBubble();
+  annotator.reset();
   if (pdfDoc) {
     try { pdfDoc.destroy(); } catch { /* ignore */ }
     pdfDoc = null;
@@ -413,6 +444,7 @@ function updatePageNavUI() {
   el.prevPageBtn.disabled = currentPage <= 1;
   el.nextPageBtn.disabled = currentPage >= pdfNumPages;
   el.zoomLabel.textContent = `${Math.round(pdfScale * 100)}%`;
+  annotator.onPageChanged();
 
   for (const [pno, th] of thumbSlots.entries()) {
     th.cardEl.classList.toggle('active', pno === currentPage);
@@ -480,6 +512,7 @@ function evictFarPages(anchorPage) {
       entry.hlLayer = null;
       entry.hoverBox = null;
       entry.textLayerEl = null;
+      entry.annLayer = null;
     }
   }
 }
@@ -524,6 +557,9 @@ async function renderPdfPage(pageNum) {
     textLayerEl.className = `textLayer${clickToRead ? ' click-read-on' : ''}`;
     pdfjsLib.setLayerDimensions(textLayerEl, viewport);
 
+    const annLayer = document.createElement('div');
+    annLayer.className = 'pdf-ann-layer';
+
     entry.slotEl.removeAttribute('data-rendered');
     entry.slotEl.innerHTML = '';
     entry.slotEl.appendChild(loadingEl);
@@ -531,10 +567,14 @@ async function renderPdfPage(pageNum) {
     entry.slotEl.appendChild(hoverBox);
     entry.slotEl.appendChild(hlLayer);
     entry.slotEl.appendChild(textLayerEl);
+    entry.slotEl.appendChild(annLayer);
     entry.slotEl.appendChild(entry.badgeEl);
     entry.hlLayer = hlLayer;
     entry.hoverBox = hoverBox;
     entry.textLayerEl = textLayerEl;
+    entry.annLayer = annLayer;
+    annotator.wirePageLayer(pageNum, annLayer);
+    annotator.renderPageLayer(pageNum);
 
     // Extract text layer & spatial blocks FIRST (fast ~30-90ms) so selection & click-to-read
     // become interactive immediately while heavy page graphics render on canvas.
@@ -1008,7 +1048,8 @@ async function loadPdfData(source, title = 'Document PDF', { blobForLibrary = nu
         renderTask: null,
         hlLayer: null,
         hoverBox: null,
-        textLayerEl: null
+        textLayerEl: null,
+        annLayer: null
       };
       sizePageSlot(entry);
       pageSlots.set(p, entry);
@@ -1070,6 +1111,7 @@ async function loadPdfData(source, title = 'Document PDF', { blobForLibrary = nu
     for (const th of thumbSlots.values()) thumbObserver.observe(th.cardEl);
 
     buildOutlineTree();
+    annotator.loadForWorkbook(pdfStorageKey);
 
     const storedPage = await getSavedPdfPage(pdfStorageKey);
     const savedPage = Math.max(
@@ -1166,6 +1208,7 @@ function rerenderVisiblePagesForZoom() {
       entry.hlLayer = null;
       entry.hoverBox = null;
       entry.textLayerEl = null;
+      entry.annLayer = null;
     }
   }
   currentPage = anchorPage;
@@ -1776,7 +1819,12 @@ el.fitWidthBtn.addEventListener('click', () => {
 });
 
 el.clickReadBtn.addEventListener('click', () => {
-  clickToRead = !clickToRead;
+  if (annotator.isActive()) {
+    annotator.setActive(false);
+    clickToRead = true;
+  } else {
+    clickToRead = !clickToRead;
+  }
   el.clickReadBtn.classList.toggle('active-toggle', clickToRead);
   for (const entry of pageSlots.values()) {
     entry.textLayerEl?.classList.toggle('click-read-on', clickToRead);
@@ -1838,6 +1886,7 @@ const returnToLibraryHome = () => {
   el.docCard.classList.remove('show');
   el.dropzone.style.display = 'block';
   updateToolbarVisibility();
+  annotator.applyI18n();
   renderLibraryShelf();
 };
 
@@ -1944,6 +1993,7 @@ chrome.runtime.onMessage.addListener((msg) => {
     state.currentWordIndex = msg.wordIndex;
     updateHighlight(msg.sentenceIndex, msg.wordIndex);
   } else if (msg?.type === 'LISEUR_SETTINGS_SYNC' && msg.settings) {
+    currentSettings = { ...currentSettings, ...msg.settings };
     if (!msg.settings._userSetReaderTheme) {
       applyTheme(resolveIsDarkMode(msg.settings.uiTheme || 'auto') ? 'dark' : 'cream');
     }
@@ -2246,6 +2296,7 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
 (async function init() {
   syncSystemDarkPreference();
   const settings = await loadSettings();
+  currentSettings = settings;
   uiLang = settings.uiLanguage === 'en' ? 'en' : 'fr';
 
   const initialTheme = settings._userSetReaderTheme
@@ -2274,6 +2325,7 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     el.pdfSelReadBtn.textContent = '▶ Read selection';
   }
   updateToolbarVisibility();
+  annotator.applyI18n();
   renderLibraryShelf();
 
   chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {

@@ -861,6 +861,325 @@
       padding: 5px 12px;
     }
 
+    /* Phase 2: Digital Workbook Answering Toolbar & Annotation Layer */
+    .ann-toolbar {
+      flex-shrink: 0;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 16px;
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--border);
+      z-index: 17;
+    }
+    .ann-toolbar.show { display: flex; }
+    .ann-tool-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 5px;
+    }
+    .ann-tool-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
+    }
+    .ann-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+    .ann-swatch {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+    }
+    .ann-swatch.active {
+      border-color: var(--text);
+      transform: scale(1.12);
+    }
+    .ann-font-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .ann-font-wrap button {
+      border: none;
+      background: transparent;
+      padding: 3px 6px;
+      font-size: 11.5px;
+    }
+    .ann-save-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pdf-ann-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .pdf-ann-layer.editing {
+      pointer-events: auto;
+      cursor: text;
+    }
+    .pdf-ann-layer.editing[data-tool="check"],
+    .pdf-ann-layer.editing[data-tool="cross"],
+    .pdf-ann-layer.editing[data-tool="circle"] {
+      cursor: pointer;
+    }
+    .pdf-ann-layer.editing[data-tool="highlight"] {
+      cursor: crosshair;
+    }
+
+    .ann-highlight {
+      position: absolute;
+      border-radius: 3px;
+      opacity: 0.42;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    .pdf-ann-layer.editing .ann-highlight {
+      pointer-events: auto;
+    }
+    .ann-highlight.preview {
+      outline: 1.5px dashed rgba(37, 99, 235, 0.7);
+    }
+
+    .ann-stamp {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
+    }
+    .pdf-ann-layer.editing .ann-stamp {
+      pointer-events: auto;
+      cursor: grab;
+      border-radius: 6px;
+    }
+    .pdf-ann-layer.editing .ann-stamp:hover {
+      background: rgba(37, 99, 235, 0.1);
+      outline: 1.5px dashed rgba(37, 99, 235, 0.55);
+    }
+
+    .ann-mini-del {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      width: 19px;
+      height: 19px;
+      padding: 0;
+      border-radius: 999px;
+      border: none;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      z-index: 8;
+    }
+    .pdf-ann-layer.editing .ann-stamp:hover .ann-mini-del,
+    .pdf-ann-layer.editing .ann-highlight:hover .ann-mini-del {
+      display: inline-flex;
+    }
+
+    .ann-textbox {
+      position: absolute;
+      pointer-events: none;
+      border-radius: 5px;
+    }
+    .pdf-ann-layer.editing .ann-textbox {
+      pointer-events: auto;
+    }
+    .pdf-ann-layer.editing .ann-textbox:hover {
+      outline: 1.5px dashed rgba(37, 99, 235, 0.45);
+      background: rgba(255, 255, 255, 0.75);
+    }
+    .pdf-ann-layer.editing .ann-textbox.focused {
+      outline: 2px solid #2563eb;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      z-index: 9;
+    }
+    .ann-textarea {
+      display: block;
+      width: 100%;
+      min-height: 20px;
+      border: none;
+      outline: none;
+      resize: none;
+      overflow: hidden;
+      background: transparent;
+      padding: 2px 4px;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-weight: 500;
+      box-sizing: border-box;
+    }
+    .ann-textarea::placeholder {
+      color: rgba(37, 99, 235, 0.48);
+    }
+    .ann-tb-controls {
+      position: absolute;
+      top: -27px;
+      left: 0;
+      display: none;
+      align-items: center;
+      gap: 3px;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 2px 6px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+      z-index: 12;
+      white-space: nowrap;
+    }
+    .pdf-ann-layer.editing .ann-textbox.focused .ann-tb-controls,
+    .pdf-ann-layer.editing .ann-textbox:hover .ann-tb-controls {
+      display: inline-flex;
+    }
+    .ann-tb-drag {
+      cursor: grab;
+      font-size: 11px;
+      padding: 0 4px;
+      color: #cbd5e1;
+      user-select: none;
+    }
+    .ann-tb-btn {
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 11.5px;
+      padding: 2px 5px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .ann-tb-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .ann-tb-btn.danger:hover { background: #dc2626; }
+    .ann-tb-resize {
+      position: absolute;
+      top: 0;
+      right: -4px;
+      width: 8px;
+      height: 100%;
+      cursor: ew-resize;
+      display: none;
+    }
+    .pdf-ann-layer.editing .ann-textbox.focused .ann-tb-resize,
+    .pdf-ann-layer.editing .ann-textbox:hover .ann-tb-resize {
+      display: block;
+    }
+
+    /* Inline Offline Phonetic Writing Helper Popup inside PDF Workbook Reader */
+    .reader-wa-popup {
+      position: fixed;
+      z-index: 95;
+      display: none;
+      min-width: 260px;
+      max-width: min(350px, calc(100vw - 24px));
+      background: var(--paper);
+      color: var(--text);
+      border: 1px solid rgba(37, 99, 235, 0.35);
+      border-radius: 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26);
+      overflow: hidden;
+      user-select: none;
+    }
+    .reader-wa-popup.show { display: block; }
+    .rwa-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: var(--drop-hover);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    .rwa-head button {
+      border: none;
+      background: transparent;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .rwa-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .rwa-item:last-child { border-bottom: none; }
+    .rwa-item:hover { background: var(--drop-hover); }
+    .rwa-num {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .rwa-word {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .rwa-clue {
+      font-size: 11.5px;
+      color: var(--muted);
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rwa-spk {
+      border: none;
+      background: var(--drop-hover);
+      color: var(--brand);
+      border-radius: 7px;
+      padding: 3px 7px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .rwa-spk:hover {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
     .text-only-ctrl.hidden { display: none; }
 
     @media (max-width: 720px) {
@@ -935,7 +1254,35 @@
         <button id="fitWidthBtn" title="Ajuster à la largeur">↔</button>
       </div>
       <button id="clickReadBtn" class="active-toggle" title="Cliquer sur n'importe quel paragraphe ou encadré de la page pour le lire">👆 Clic = Lire</button>
+      <button id="annotateModeBtn" title="Écrire des réponses, cocher et surligner directement sur le cahier PDF (avec aide phonétique hors ligne)">✏️ Répondre</button>
       <button id="viewModeBtn" title="Basculer entre la page PDF illustrée et le mode texte calme">📖 Texte calme</button>
+    </div>
+  </div>
+
+  <!-- Phase 2: Digital Workbook Answering Tools Bar -->
+  <div class="ann-toolbar" id="annToolbar">
+    <div class="group">
+      <div class="ann-tool-group">
+        <button type="button" class="ann-tool-btn active-toggle" data-tool="text" title="Cliquer sur une ligne du cahier pour taper une réponse (avec aide phonétique)">T Texte</button>
+        <button type="button" class="ann-tool-btn" data-tool="check" title="Cliquer pour apposer un crochet ✓">✓</button>
+        <button type="button" class="ann-tool-btn" data-tool="cross" title="Cliquer pour apposer un X">✗</button>
+        <button type="button" class="ann-tool-btn" data-tool="circle" title="Cliquer pour encercler un choix ○">○</button>
+        <button type="button" class="ann-tool-btn" data-tool="highlight" title="Cliquer-glisser pour surligner un passage">🖍️ Surligner</button>
+      </div>
+      <div class="ann-swatches" id="annSwatches" aria-label="Couleur"></div>
+      <div class="ann-font-wrap" id="annFontWrap">
+        <button type="button" id="annFontDownBtn" title="Texte plus petit">A−</button>
+        <span id="annFontSizeLabel">13pt</span>
+        <button type="button" id="annFontUpBtn" title="Texte plus grand">A+</button>
+      </div>
+      <button type="button" id="annUndoBtn" disabled title="Annuler la dernière modification">↩</button>
+      <button type="button" id="annClearPageBtn" disabled title="Effacer les réponses de cette page">🗑️ Page</button>
+    </div>
+
+    <div class="group">
+      <span class="ann-save-status" id="annSaveStatus"></span>
+      <button type="button" id="annExportPagesBtn" disabled title="Exporter uniquement les pages qui contiennent des réponses (léger pour remettre dans Classroom)">📄 Pages répondues (0 p.)</button>
+      <button type="button" id="annExportFullBtn" class="btn-primary" disabled title="Enregistrer le cahier PDF complet avec toutes les réponses incrustées">💾 PDF complet</button>
     </div>
   </div>
 
@@ -943,6 +1290,14 @@
 
   <div class="pdf-sel-bubble" id="pdfSelBubble">
     <button id="pdfSelReadBtn">▶ Lire la sélection</button>
+  </div>
+
+  <div class="reader-wa-popup" id="readerWaPopup">
+    <div class="rwa-head">
+      <span id="readerWaHead">Fluovox · FR-QC</span>
+      <button type="button" id="readerWaCloseBtn" title="Fermer (Échap)">✕</button>
+    </div>
+    <div id="readerWaList"></div>
   </div>
 
   <div class="workspace">
