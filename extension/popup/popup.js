@@ -1,4 +1,5 @@
 import { loadSettings, getPlatformShortcuts, applyDocumentTheme } from '../shared/config.js';
+import { isPdfTab } from '../shared/pdf-url.js';
 
 const engineBadge = document.getElementById('engineBadge');
 const readSelBtn = document.getElementById('readSelBtn');
@@ -15,6 +16,7 @@ const kbdQuick = document.getElementById('kbdQuick');
 const kbdGlobal = document.getElementById('kbdGlobal');
 
 let activeTab = null;
+let activeTabIsPdf = false;
 let currentUiTheme = 'auto';
 let cachedSystemDark = null;
 
@@ -127,9 +129,32 @@ async function init() {
       : "🏫 Aide à l'écriture (verrou examen)";
   }
 
-  // Highlight "Open this PDF" if current tab looks like a PDF
-  if (activeTab?.url && (/\.pdf(\?|#|$)/i.test(activeTab.url) || activeTab.url.includes('pdf'))) {
+  // Detect if the active Chrome tab currently has a PDF loaded (web PDF, local file:// PDF, or Google Drive PDF)
+  activeTabIsPdf = isPdfTab(activeTab, chrome.runtime.id);
+  if (!activeTabIsPdf && activeTab?.id != null && /^https?:\/\//i.test(activeTab.url || '')) {
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        func: () =>
+          document.contentType === 'application/pdf' ||
+          Boolean(document.querySelector('embed[type="application/pdf"]'))
+      });
+      if (results?.[0]?.result === true) activeTabIsPdf = true;
+    } catch {
+      // Restricted page or Chrome native PDF viewer without host access — rely on URL/title detection
+    }
+  }
+
+  if (activeTabIsPdf && activeTab?.url) {
     openCurrentPdfBtn.classList.remove('hidden');
+    openCurrentPdfBtn.classList.add('primary');
+    openCurrentPdfBtn.classList.remove('pdf-cta');
+    readSelBtn.classList.remove('primary');
+    // Move "Open this PDF in Fluovox" to the very top so it is the obvious #1 action on a PDF tab
+    openCurrentPdfBtn.parentElement?.insertBefore(openCurrentPdfBtn, readSelBtn);
+    readerBtn.textContent = isEn
+      ? '📖 Open this PDF in Fluovox Reader'
+      : '📖 Ouvrir ce PDF dans le Lecteur Fluovox';
   }
 }
 
@@ -156,12 +181,21 @@ readSelBtn.addEventListener('click', async () => {
   window.close();
 });
 
-openCurrentPdfBtn.addEventListener('click', () => {
-  if (activeTab?.url) {
-    chrome.runtime.sendMessage({ type: 'LISEUR_OPEN_READER', url: activeTab.url });
+function openActivePdfOrReader() {
+  if (activeTabIsPdf && activeTab?.url) {
+    chrome.runtime.sendMessage({
+      type: 'LISEUR_OPEN_READER',
+      url: activeTab.url,
+      title: activeTab.title || '',
+      openerIndex: activeTab.index
+    });
+  } else {
+    chrome.runtime.sendMessage({ type: 'LISEUR_OPEN_READER' });
   }
   window.close();
-});
+}
+
+openCurrentPdfBtn.addEventListener('click', openActivePdfOrReader);
 
 sidePanelBtn.addEventListener('click', async () => {
   if (activeTab?.windowId != null && chrome.sidePanel?.open) {
@@ -170,10 +204,7 @@ sidePanelBtn.addEventListener('click', async () => {
   window.close();
 });
 
-readerBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'LISEUR_OPEN_READER' });
-  window.close();
-});
+readerBtn.addEventListener('click', openActivePdfOrReader);
 
 toggleBarBtn.addEventListener('click', () => {
   if (activeTab?.id != null) {

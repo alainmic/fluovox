@@ -283,6 +283,35 @@
     }
     .notice-bar.show { display: block; }
 
+    /* One-click permission / direct-open helper banner when opening an active Chrome PDF tab */
+    .url-access-card {
+      background: var(--paper);
+      border: 2px solid #93c5fd;
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.1);
+      display: none;
+    }
+    .url-access-card.show { display: block; }
+    .url-access-card h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      color: var(--text);
+    }
+    .url-access-card p {
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .url-access-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
     /* Scrollable workspace container */
     .workspace {
       flex: 1;
@@ -817,6 +846,12 @@
     <!-- Dropzone & Calm Reflow Text Mode -->
     <main class="text-pane" id="textPane">
       <div class="text-pane-inner">
+        <div class="url-access-card" id="urlAccessCard">
+          <h2 id="urlAccessTitle">📄 Ouvrir le PDF de ton onglet Chrome</h2>
+          <p id="urlAccessBody"></p>
+          <div class="url-access-actions" id="urlAccessActions"></div>
+        </div>
+
         <div class="dropzone" id="dropzone">
           <h1>📖 Lecteur PDF illustré &amp; Mode Lecture Calme</h1>
           <p>

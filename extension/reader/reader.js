@@ -10,6 +10,7 @@ import {
   computePrintedPageOffset
 } from '../shared/pdf-layout.js';
 import { loadSettings, saveSettings, resolveIsDarkMode, syncSystemDarkPreference } from '../shared/config.js';
+import { resolvePdfOpenTarget } from '../shared/pdf-url.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdfjs/pdf.worker.min.mjs');
 
@@ -61,6 +62,10 @@ const el = {
   pdfPages: document.getElementById('pdfPages'),
 
   textPane: document.getElementById('textPane'),
+  urlAccessCard: document.getElementById('urlAccessCard'),
+  urlAccessTitle: document.getElementById('urlAccessTitle'),
+  urlAccessBody: document.getElementById('urlAccessBody'),
+  urlAccessActions: document.getElementById('urlAccessActions'),
   dropzone: document.getElementById('dropzone'),
   pickPdfBtn: document.getElementById('pickPdfBtn'),
   pdfFileInput: document.getElementById('pdfFileInput'),
@@ -821,6 +826,7 @@ async function loadPdfData(source, title = 'Document PDF') {
 
     el.pdfTitleChip.textContent = title;
     el.pdfTitleChip.title = title;
+    el.urlAccessCard?.classList.remove('show');
     el.dropzone.style.display = 'none';
     el.docCard.classList.remove('show');
     viewMode = 'pdf';
@@ -1765,6 +1771,259 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 
+function hideUrlAccessCard() {
+  el.urlAccessCard?.classList.remove('show');
+}
+
+function showUrlAccessCard({ title, body, buttons = [] }) {
+  if (!el.urlAccessCard) return;
+  el.urlAccessTitle.textContent = title;
+  el.urlAccessBody.textContent = body;
+  el.urlAccessActions.innerHTML = '';
+  for (const cfg of buttons) {
+    const btn = document.createElement('button');
+    if (cfg.primary) btn.className = 'btn-primary';
+    btn.textContent = cfg.label;
+    btn.addEventListener('click', cfg.onClick);
+    el.urlAccessActions.appendChild(btn);
+  }
+  el.urlAccessCard.classList.add('show');
+}
+
+function looksLikePdfBytes(u8) {
+  if (!u8 || u8.length < 5) return false;
+  const maxScan = Math.min(u8.length - 5, 1024);
+  for (let i = 0; i <= maxScan; i++) {
+    if (u8[i] === 0x25 && u8[i + 1] === 0x50 && u8[i + 2] === 0x44 && u8[i + 3] === 0x46 && u8[i + 4] === 0x2d) {
+      return true; // "%PDF-"
+    }
+  }
+  return false;
+}
+
+async function fetchPdfBytes(fetchUrl, withCredentials = false) {
+  const res = await fetch(fetchUrl, {
+    credentials: withCredentials ? 'include' : 'omit',
+    redirect: 'follow'
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const buf = await res.arrayBuffer();
+  const u8 = new Uint8Array(buf);
+  if (!looksLikePdfBytes(u8)) {
+    throw new Error('NOT_A_PDF');
+  }
+  return u8;
+}
+
+async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
+  const target = resolvePdfOpenTarget(rawUrl, rawTitle);
+  if (!target) {
+    showNotice(
+      isEn()
+        ? 'Could not read this URL. Choose or drag-and-drop your PDF file below.'
+        : "Impossible de lire cette adresse. Choisis ou glisse ton fichier PDF ci-dessous."
+    );
+    return;
+  }
+
+  hideUrlAccessCard();
+
+  // Case 1: Local file:// PDF currently open in Chrome
+  if (target.kind === 'file') {
+    let allowed = false;
+    try {
+      allowed = await new Promise((resolve) => {
+        if (typeof chrome.extension?.isAllowedFileSchemeAccess === 'function') {
+          chrome.extension.isAllowedFileSchemeAccess((res) => resolve(Boolean(res)));
+        } else {
+          resolve(false);
+        }
+      });
+    } catch {
+      allowed = false;
+    }
+
+    if (!allowed) {
+      showNotice(null);
+      showUrlAccessCard({
+        title: isEn()
+          ? `📄 Ready to open "${target.title}" directly`
+          : `📄 Prêt à ouvrir « ${target.title} » directement`,
+        body: isEn()
+          ? 'Chrome requires a one-time switch so Fluovox can open local PDF tabs automatically: open Fluovox settings below, turn ON "Allow access to file URLs", then come back and click Retry.'
+          : 'Chrome demande d’activer un seul réglage (une seule fois) pour que Fluovox ouvre directement tes PDF locaux : clique sur le bouton ci-dessous, active « Autoriser l’accès aux URL de fichier », puis reviens cliquer « Réessayer ».',
+        buttons: [
+          {
+            label: isEn() ? '⚙ Enable local PDF access (one-time)' : '⚙ Activer l’accès aux PDF locaux (1 fois)',
+            primary: true,
+            onClick: () => {
+              chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+            }
+          },
+          {
+            label: isEn() ? '🔄 Retry now' : '🔄 Réessayer',
+            onClick: () => openPdfFromActiveUrl(rawUrl, rawTitle)
+          },
+          {
+            label: isEn() ? '📄 Pick file instead' : '📄 Choisir le fichier manuellement',
+            onClick: () => el.pdfFileInput.click()
+          }
+        ]
+      });
+      return;
+    }
+
+    // Check if optional host permission for file:///* is already granted
+    let hasFilePerm = false;
+    if (chrome.permissions?.contains) {
+      try {
+        hasFilePerm = await chrome.permissions.contains({ origins: ['file:///*'] });
+      } catch {
+        hasFilePerm = false;
+      }
+    }
+
+    if (!hasFilePerm && chrome.permissions?.request) {
+      showNotice(null);
+      showUrlAccessCard({
+        title: isEn()
+          ? `📄 Open local PDF "${target.title}" in Fluovox`
+          : `📄 Ouvrir le PDF local « ${target.title} » dans Fluovox`,
+        body: isEn()
+          ? 'Click once below to let Fluovox open local PDF files directly from Chrome tabs without re-selecting them.'
+          : 'Clique une seule fois ci-dessous pour permettre à Fluovox d’ouvrir directement tes fichiers PDF locaux depuis Chrome sans les re-sélectionner.',
+        buttons: [
+          {
+            label: isEn() ? '🔓 Allow & open local PDF' : '🔓 Autoriser et ouvrir ce PDF local',
+            primary: true,
+            onClick: async () => {
+              try {
+                const granted = await chrome.permissions.request({ origins: ['file:///*'] });
+                if (granted) {
+                  await openPdfFromActiveUrl(rawUrl, rawTitle);
+                }
+              } catch {
+                el.pdfFileInput.click();
+              }
+            }
+          },
+          {
+            label: isEn() ? '📄 Pick file instead' : '📄 Choisir le fichier manuellement',
+            onClick: () => el.pdfFileInput.click()
+          }
+        ]
+      });
+      return;
+    }
+
+    showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
+    try {
+      const data = await fetchPdfBytes(target.fetchUrl, false);
+      await loadPdfData({ data }, target.title);
+    } catch {
+      showNotice(null);
+      showUrlAccessCard({
+        title: isEn()
+          ? `📄 Could not read "${target.title}" directly`
+          : `📄 Impossible d’accéder directement à « ${target.title} »`,
+        body: isEn()
+          ? 'Chrome blocked direct access to this local file path. Make sure "Allow access to file URLs" is enabled for Fluovox, or choose the PDF below.'
+          : 'Chrome a bloqué l’accès direct à ce fichier local. Vérifie que « Autoriser l’accès aux URL de fichier » est activé pour Fluovox, ou choisis le fichier ci-dessous.',
+        buttons: [
+          {
+            label: isEn() ? '📄 Choose PDF file' : '📄 Choisir le fichier PDF',
+            primary: true,
+            onClick: () => el.pdfFileInput.click()
+          },
+          {
+            label: isEn() ? '⚙ Chrome extension settings' : '⚙ Paramètres Chrome de Fluovox',
+            onClick: () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })
+          }
+        ]
+      });
+    }
+    return;
+  }
+
+  // Case 2: Web (http/https) or Google Drive PDF
+  let hasOriginPerm = false;
+  if (target.requiredOrigins.length && chrome.permissions?.contains) {
+    try {
+      hasOriginPerm = await chrome.permissions.contains({ origins: target.requiredOrigins });
+    } catch {
+      hasOriginPerm = false;
+    }
+  }
+
+  if (hasOriginPerm) {
+    showNotice(isEn() ? `Loading "${target.title}"…` : `Chargement de « ${target.title} »…`);
+    try {
+      const data = await fetchPdfBytes(target.fetchUrl, true);
+      await loadPdfData({ data }, target.title);
+      return;
+    } catch (err) {
+      showNotice(
+        isEn()
+          ? `Could not fetch "${target.title}" directly (${err?.message || 'access denied'}). Download it and drag-and-drop it below.`
+          : `Impossible de récupérer « ${target.title} » directement (${err?.message || 'accès refusé'}). Télécharge-le puis glisse-le ci-dessous.`
+      );
+      return;
+    }
+  }
+
+  // For normal web PDFs, try an instant zero-prompt CORS fetch first (works on many public CDNs & schools)
+  if (target.kind === 'web') {
+    showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
+    try {
+      const data = await fetchPdfBytes(target.fetchUrl, false);
+      await loadPdfData({ data }, target.title);
+      return;
+    } catch {
+      // Blocked by CORS or login cookies — offer clean 1-click host permission grant below!
+    }
+  }
+
+  // Offer a 1-click button to grant access ONLY to this PDF's website (stored by Chrome for future PDFs from the same site!)
+  showNotice(null);
+  const hostLabel = (() => {
+    try { return new URL(target.originalUrl).hostname; } catch { return target.originalUrl; }
+  })();
+  showUrlAccessCard({
+    title: isEn()
+      ? `📄 Open "${target.title}" in Fluovox`
+      : `📄 Ouvrir « ${target.title} » dans Fluovox`,
+    body: isEn()
+      ? `Click below to allow Fluovox to read PDFs from ${hostLabel}. You only need to allow this site once — future PDFs from ${hostLabel} will open automatically.`
+      : `Clique ci-dessous pour autoriser Fluovox à lire les PDF provenant de ${hostLabel}. Cette autorisation n’est demandée qu’une seule fois pour ce site.`,
+    buttons: [
+      {
+        label: isEn() ? '🔓 Allow & open this PDF' : '🔓 Autoriser et ouvrir ce PDF',
+        primary: true,
+        onClick: async () => {
+          try {
+            const granted = await chrome.permissions.request({ origins: target.requiredOrigins });
+            if (granted) {
+              await openPdfFromActiveUrl(rawUrl, rawTitle);
+            }
+          } catch (err) {
+            showNotice(
+              isEn()
+                ? `Permission was not granted (${err?.message || err}). You can still drag-and-drop the PDF below.`
+                : `Autorisation non accordée (${err?.message || err}). Tu peux toujours glisser le PDF ci-dessous.`
+            );
+          }
+        }
+      },
+      {
+        label: isEn() ? '📄 Pick file instead' : '📄 Choisir un fichier local',
+        onClick: () => el.pdfFileInput.click()
+      }
+    ]
+  });
+}
+
 // Boot
 (async function init() {
   syncSystemDarkPreference();
@@ -1804,11 +2063,11 @@ chrome.runtime.onMessage.addListener((msg) => {
 
   const params = new URLSearchParams(location.search);
   const urlParam = params.get('url');
+  const titleParam = params.get('title') || '';
   const fromParam = params.get('from');
 
   if (urlParam) {
-    const name = decodeURIComponent(urlParam.split('/').pop().split('?')[0] || 'Document PDF');
-    await loadPdfData({ url: urlParam }, name);
+    await openPdfFromActiveUrl(urlParam, titleParam);
   } else if (fromParam === 'selection') {
     const stored = await chrome.storage.session.get('liseurReaderText');
     const txt = stored?.liseurReaderText || '';

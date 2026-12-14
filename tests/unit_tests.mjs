@@ -25,6 +25,12 @@ import {
   parsePrintedToc,
   computePrintedPageOffset
 } from '../extension/shared/pdf-layout.js';
+import {
+  extractGoogleDriveFileId,
+  inferPdfTitle,
+  isPdfTab,
+  resolvePdfOpenTarget
+} from '../extension/shared/pdf-url.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
   AZURE_VOICES,
@@ -860,4 +866,50 @@ test('extractSpatialBlocks keeps 2-column articles with center-gutter line numbe
   assert.ok(leftBlk && rightBlk && leftBlk.id !== rightBlk.id);
   assert.ok(!leftBlk.text.includes('counterparts'), 'Left column must not merge with right column');
   assert.ok(leftBlk.text.includes('players practise'), 'Left column must stay contiguous across gutter line number');
+});
+
+// =========================================================================
+// 9. ACTIVE CHROME PDF TAB DETECTION & DIRECT URL RESOLVER
+// =========================================================================
+
+test('isPdfTab & resolvePdfOpenTarget detect web, file://, and Google Drive PDFs cleanly', () => {
+  const extId = 'abcdef1234567890';
+
+  // Web PDF
+  assert.equal(isPdfTab({ url: 'https://school.qc.ca/docs/Histoire%20Chap1.pdf', title: '' }, extId), true);
+  assert.equal(isPdfTab({ url: 'https://portal.edu/download?id=9&format=pdf', title: 'Devoir' }, extId), true);
+  assert.equal(isPdfTab({ url: 'https://en.wikipedia.org/wiki/Quebec', title: 'Quebec' }, extId), false);
+  // Already open inside Fluovox reader must NOT be treated as an external Chrome PDF tab
+  assert.equal(
+    isPdfTab({ url: `chrome-extension://${extId}/reader/reader.html?url=https://a.com/x.pdf`, title: 'Fluovox' }, extId),
+    false
+  );
+
+  // Local file:// PDF
+  assert.equal(isPdfTab({ url: 'file:///Users/student/Downloads/Completement%20Chrono.pdf', title: '' }, extId), true);
+  const fileTarget = resolvePdfOpenTarget('file:///Users/student/Downloads/Completement%20Chrono.pdf');
+  assert.equal(fileTarget.kind, 'file');
+  assert.equal(fileTarget.title, 'Completement Chrono.pdf');
+  assert.deepEqual(fileTarget.requiredOrigins, ['file:///*']);
+
+  // Google Drive PDF viewer
+  const driveUrl = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing';
+  assert.equal(extractGoogleDriveFileId(driveUrl), '1AbCdEfGhIjKlMnOpQrStUv');
+  assert.equal(isPdfTab({ url: driveUrl, title: 'Completement Chronos.pdf - Google Drive' }, extId), true);
+  assert.equal(isPdfTab({ url: 'https://drive.google.com/drive/my-drive', title: 'My Drive - Google Drive' }, extId), false);
+  const driveTarget = resolvePdfOpenTarget(driveUrl, 'Completement Chronos.pdf - Google Drive');
+  assert.equal(driveTarget.kind, 'gdrive');
+  assert.equal(driveTarget.title, 'Completement Chronos.pdf');
+  assert.ok(driveTarget.fetchUrl.includes('drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUv'));
+  assert.deepEqual(driveTarget.requiredOrigins, [
+    'https://drive.google.com/*',
+    'https://drive.usercontent.google.com/*'
+  ]);
+
+  // Web target resolution + origin extraction
+  const webTarget = resolvePdfOpenTarget('https://cdn-contenu.quebec.ca/edu/Guide%202026.pdf?v=2');
+  assert.equal(webTarget.kind, 'web');
+  assert.equal(webTarget.title, 'Guide 2026.pdf');
+  assert.deepEqual(webTarget.requiredOrigins, ['https://cdn-contenu.quebec.ca/*']);
+  assert.equal(inferPdfTitle('https://example.org/file/99', 'Cahier.pdf - Google Chrome'), 'Cahier.pdf');
 });

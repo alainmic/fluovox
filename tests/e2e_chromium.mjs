@@ -87,7 +87,20 @@ fs.writeFileSync(
   ])
 );
 
-const server = http.createServer((_req, res) => {
+const server = http.createServer((req, res) => {
+  if (req.url === '/sample-school-reading.pdf') {
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end(fs.readFileSync(SAMPLE_PDF_PATH));
+    return;
+  }
+  if (req.url === '/restricted.pdf') {
+    res.writeHead(200, { 'Content-Type': 'application/pdf' });
+    res.end(fs.readFileSync(SAMPLE_PDF_PATH));
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Fluovox E2E</title></head><body>
     <h1>Les baleines du Saint-Laurent</h1>
@@ -400,7 +413,43 @@ try {
   await readerPage.click('#themeBtn');
   assert.ok((await readerPage.getAttribute('body', 'class')).includes('theme-light'));
   await readerPage.click('#fontUpBtn');
-  console.log(`  ✓ 6. Visual PDF.js Viewer (${visualPdfInfo.w}x${visualPdfInfo.h} canvas + TextLayer) & Calm Text mode (${pdfSents.length} sentences) verified`);
+
+  // 6b. Direct-open active Chrome PDF URLs (HTTP CORS-open, HTTP CORS-restricted auto-load, and local file:// 1-click grant card)
+  const directPdfPage = await context.newPage();
+  monitor(directPdfPage, 'reader-direct-url');
+  await directPdfPage.goto(
+    `chrome-extension://${extId}/reader/reader.html?url=${encodeURIComponent(`${TEST_URL}sample-school-reading.pdf`)}`,
+    { waitUntil: 'domcontentloaded' }
+  );
+  await directPdfPage.waitForSelector('.pdf-page-slot[data-page="1"][data-rendered="1"]', { timeout: 10000 });
+  const directText = await directPdfPage.evaluate(() =>
+    [...document.querySelectorAll('.pdf-page-slot[data-page="1"] .textLayer span')].map((s) => s.textContent).join(' ')
+  );
+  assert.ok(directText.includes('Whales travel thousands'), `Direct HTTP PDF URL did not auto-render: ${directText}`);
+
+  const restrictedPdfPage = await context.newPage();
+  monitor(restrictedPdfPage, 'reader-restricted-url');
+  await restrictedPdfPage.goto(
+    `chrome-extension://${extId}/reader/reader.html?url=${encodeURIComponent(`${TEST_URL}restricted.pdf`)}`,
+    { waitUntil: 'domcontentloaded' }
+  );
+  await restrictedPdfPage.waitForSelector('.pdf-page-slot[data-page="1"][data-rendered="1"]', { timeout: 10000 });
+  const restrictedText = await restrictedPdfPage.evaluate(() =>
+    [...document.querySelectorAll('.pdf-page-slot[data-page="1"] .textLayer span')].map((s) => s.textContent).join(' ')
+  );
+  assert.ok(restrictedText.includes('Whales travel thousands'), `CORS-restricted HTTP PDF did not auto-render: ${restrictedText}`);
+
+  const filePdfPage = await context.newPage();
+  monitor(filePdfPage, 'reader-file-url');
+  await filePdfPage.goto(
+    `chrome-extension://${extId}/reader/reader.html?url=${encodeURIComponent(`file://${SAMPLE_PDF_PATH}`)}`,
+    { waitUntil: 'domcontentloaded' }
+  );
+  await filePdfPage.waitForSelector('#urlAccessCard.show button.btn-primary', { timeout: 10000 });
+  const fileCardTitle = await filePdfPage.textContent('#urlAccessTitle');
+  assert.ok(fileCardTitle.includes('sample-school-reading.pdf'), `Expected filename in local PDF helper, got: ${fileCardTitle}`);
+
+  console.log(`  ✓ 6. Visual PDF.js Viewer (${visualPdfInfo.w}x${visualPdfInfo.h} canvas + TextLayer + direct HTTP/CORS/file:// open) & Calm Text mode (${pdfSents.length} sentences) verified`);
 
   // 7. Popup page + quick inline writing helper toggle (syncs live to open web tabs)
   const popupPage = await context.newPage();

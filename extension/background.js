@@ -497,12 +497,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'LISEUR_OPEN_READER': {
           const params = new URLSearchParams();
           if (msg.url) params.set('url', msg.url);
+          if (msg.title) params.set('title', msg.title);
           if (msg.text) {
             await chrome.storage.session.set({ liseurReaderText: msg.text });
             params.set('from', 'selection');
           }
-          const readerUrl = chrome.runtime.getURL(`reader/reader.html?${params.toString()}`);
-          chrome.tabs.create({ url: readerUrl });
+          const qs = params.toString();
+          const readerUrl = chrome.runtime.getURL(`reader/reader.html${qs ? `?${qs}` : ''}`);
+          const createOpts = { url: readerUrl };
+          if (typeof msg.openerIndex === 'number' && Number.isFinite(msg.openerIndex)) {
+            createOpts.index = msg.openerIndex + 1;
+          }
+          chrome.tabs.create(createOpts);
           sendResponse({ ok: true });
           break;
         }
