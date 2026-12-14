@@ -215,13 +215,31 @@ function buildLineSegments(boxes) {
   }
 
   // Merge fill-in-the-blank sentence fragments split by a blank answer line ("___") on the exact same
-  // baseline (e.g. "a) Montréal est située au _____ de Laval."), while NEVER bridging aligned 2-column prose.
-  const countAlignedAtX = (targetX, targetY) => {
+  // baseline (e.g. "a) Montréal est située au _____ de Laval."), while NEVER bridging aligned 2-column
+  // prose or right-aligned multi-line photo captions!
+  const countAlignedAtLeft = (targetX, targetY) => {
     let cnt = 0;
     for (const r of rows) {
       if (Math.abs(r.x - targetX) <= 4 && Math.abs(r.y - targetY) <= 140) cnt++;
     }
     return cnt;
+  };
+  const countAlignedAtRight = (targetRight, targetY) => {
+    let cnt = 0;
+    for (const r of rows) {
+      if (Math.abs(r.right - targetRight) <= 4 && Math.abs(r.y - targetY) <= 140) cnt++;
+    }
+    return cnt;
+  };
+  const hasTightStackedCaptionAbove = (row, prev) => {
+    for (const r of rows) {
+      if (r === row || r === prev) continue;
+      const vGap = row.y - r.bottom;
+      if (vGap < -2 || vGap > Math.max(5.5, row.avgH * 0.5)) continue;
+      const overlap = Math.min(r.right, row.right) - Math.max(r.x, row.x);
+      if (overlap >= Math.min(r.w, row.w) * 0.45 && r.x > prev.right + 10) return true;
+    }
+    return false;
   };
   rows.sort((a, b) => (Math.abs(a.y - b.y) > 2.2 ? a.y - b.y : a.x - b.x));
   const mergedRows = [];
@@ -239,7 +257,9 @@ function buildLineSegments(boxes) {
         prevStr.length >= 8 &&
         !/[.!?:;»)"]$/.test(prevStr) &&
         /^[\p{Ll}]/u.test(nextStr) &&
-        countAlignedAtX(row.x, row.y) < 3;
+        countAlignedAtLeft(row.x, row.y) < 3 &&
+        countAlignedAtRight(row.right, row.y) < 3 &&
+        !hasTightStackedCaptionAbove(row, prev);
       if (isFillBlankContinuation) {
         prev.items.push(...row.items);
         prev.x = Math.min(prev.x, row.x);
@@ -419,8 +439,9 @@ export function extractSpatialBlocks(textContent, pageWidth, pageHeight, viewpor
       const vGap = line.y - lastLine.bottom;
       const avgH = (blk.avgH + line.avgH) / 2;
 
-      // Must sit directly below the block's previous line (within tight paragraph leading)
-      if (vGap < -avgH * 0.45 || vGap > Math.max(10, avgH * 1.05)) continue;
+      // Must sit directly below the block's previous line (within tight paragraph leading;
+      // keeps separate questions, checkbox choices, and document headings cleanly separated!)
+      if (vGap < -avgH * 0.45 || vGap > Math.max(7.6, avgH * 0.72)) continue;
 
       // Require meaningful horizontal overlap so adjacent columns stay separate
       const overlap = Math.min(blk.right, line.right) - Math.max(blk.x, line.x);

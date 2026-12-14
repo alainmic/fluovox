@@ -1025,6 +1025,38 @@ test('extractSpatialBlocks & orderTextContentSpatially handle 90-deg rotated pag
   const blankOrdered = orderTextContentSpatially(tcBlanks, W, H).items.map((i) => i.str).join(' ');
   assert.ok(/Montréal est située au\s+de la ville de Laval\./.test(blankOrdered), `Fill-in-blank a) split: ${blankOrdered}`);
   assert.ok(/Vaudreuil-Dorion est située à l’\s+de la ville de Montréal\./.test(blankOrdered), `Fill-in-blank b) split: ${blankOrdered}`);
+
+  // 8) Paragraph breaks (instruction -> Document A heading, question a) -> choices -> question b)) stay separate
+  //    AND fill-in-the-blank merger must NEVER bridge a left column into a right-aligned photo caption
+  const tcP31 = {
+    items: [
+      mk('Montre que tu as bien compris la dynamique de l’enjeu.', 108, 109.4, 11, 350),
+      mk('documents, puis réalise l’activité.', 108, 122.9, 11, 165),
+      // 11.5pt gap -> separate Document A heading
+      mk('Londres (Royaume-Uni) impose une taxe', 103.2, 147.0, 12, 215),
+      // Separate question + checkbox choices (10.5pt gaps)
+      mk('a) Quels sont les objectifs visés ?', 108, 482.1, 10, 220),
+      mk('Réduire la circulation automobile.', 142.3, 504.1, 10, 210),
+      mk('b) Quel document présente une solution ?', 108, 526.1, 10, 240),
+      // Left column next to right-aligned multi-line photo caption (must NOT bridge!)
+      mk('L’édifice Grand Tronc', 374.7, 657.1, 9.5, 86.2),
+      mk('abrite les bureaux', 387.3, 669.1, 9.5, 73.6),
+      mk('du ministère de', 396.8, 681.1, 9.5, 64.1),
+      mk('des banques, des agences immobilières et des', 93.6, 691.3, 10.5, 220),
+      mk('l’Immigration du', 378.0, 693.1, 9.5, 82.9),
+      mk('compagnies d’assurance.', 93.6, 704.3, 10.5, 110),
+      mk('Québec depuis 1988.', 376.4, 705.1, 9.5, 84.5)
+    ]
+  };
+  const p31Blocks = extractSpatialBlocks(tcP31, W, H);
+  const instrBlk = p31Blocks.find((b) => b.text.includes('Montre que tu as bien compris'));
+  assert.ok(instrBlk && !instrBlk.text.includes('Londres'), `Instruction merged with Doc A heading: ${instrBlk?.text}`);
+  const qaBlk = p31Blocks.find((b) => b.text.startsWith('a) Quels sont'));
+  assert.ok(qaBlk && !qaBlk.text.includes('Réduire') && !qaBlk.text.includes('b)'), `Question a) merged with choices: ${qaBlk?.text}`);
+  const leftFinBlk = p31Blocks.find((b) => b.text.includes('agences immobilières'));
+  const rightCapBlk = p31Blocks.find((b) => b.text.includes('Grand Tronc'));
+  assert.ok(leftFinBlk && !leftFinBlk.text.includes('Immigration'), `Left column bridged into right caption: ${leftFinBlk?.text}`);
+  assert.ok(rightCapBlk && rightCapBlk.text.includes('Québec depuis 1988.'), `Right caption split: ${rightCapBlk?.text}`);
 });
 
 // =========================================================================
