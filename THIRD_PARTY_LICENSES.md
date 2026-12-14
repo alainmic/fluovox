@@ -5,7 +5,8 @@ Fluovox is distributed under the **GNU General Public License v3.0** ([LICENSE](
 | Component | Version / Source | License | Usage in Fluovox |
 | :--- | :--- | :--- | :--- |
 | **Microsoft Cognitive Services Speech SDK for JavaScript** | `1.42.0` — https://github.com/microsoft/cognitive-services-speech-sdk-js | MIT License (© Microsoft Corporation) | `extension/vendor/azure-speech-sdk.min.js` — Azure Neural TTS synthesis & word-boundary timestamps |
-| **Mozilla PDF.js** | `4.10.38` — https://github.com/mozilla/pdf.js | Apache License 2.0 (© Mozilla Foundation) | `extension/vendor/pdfjs/` — Built-in PDF text extraction & reader |
+| **Mozilla PDF.js** | `4.10.38` — https://github.com/mozilla/pdf.js | Apache License 2.0 (© Mozilla Foundation) | `extension/vendor/pdfjs/` — Built-in visual PDF workbook renderer & text extraction |
+| **pdf-lib** | `1.17.1` — https://github.com/Hopding/pdf-lib | MIT License (© 2019 Andrew Dillon) | `extension/vendor/pdf-lib/` — 100% local offline filled-PDF export (text answers, checkmarks, highlights) |
 | **ONNX Runtime Web** | `1.18.0` — https://github.com/microsoft/onnxruntime | MIT License (© Microsoft Corporation) | `extension/vendor/piper/ort*.wasm`, `ort.wasm.min.js` — Local in-browser neural inference |
 | **Piper TTS Web / Piper WASM** | `@mintplex-labs/piper-tts-web@1.0.4`, `@diffusionstudio/piper-wasm@1.0.0` — https://github.com/Mintplex-Labs/piper-tts-web & https://github.com/rhasspy/piper-phonemize | MIT License | `extension/vendor/piper/piper-phonemize.js`, `piper_phonemize.wasm` — Phonemizer wrapper |
 | **eSpeak NG** | Bundled inside `piper_phonemize.wasm` & `piper_phonemize.data` — https://github.com/espeak-ng/espeak-ng | GNU General Public License v3.0 (GPL-3.0) | Phonemization data for offline Piper neural voices |

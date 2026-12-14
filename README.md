@@ -16,7 +16,7 @@ A **100% free, open-source (GNU GPL v3.0)**, privacy-first bilingual AI reading 
 - **Smart Structure & Comprehension Tools:**
   - Non-destructive inline sentence + word highlighting on web pages (`CSS.highlights`).
   - Floating **Karaoke Caption Strip** + dedicated selection bridge for **Google Docs**.
-  - Integrated **PDF.js Reader** with automatic hyphen/line-wrap repair, heading detection (clean pauses after titles without periods), click-any-sentence playback, and calm themes (Crème / Clair / Sombre).
+  - **Visual PDF Workbook Viewer & Digital Answering (100% Local):** Vendored PDF.js visual reader built for 250+ page illustrated school workbooks — crisp column/callout-aware text selection, Click-to-Read, live word-by-word highlight overlay directly on the PDF page, automatic printed Table of Contents chapter browsing, offline **Recent Workbooks** library (auto-resumes last page), one-click **Open active Chrome PDF**, Calm Text mode (Crème / Clair / Sombre), AND **✏️ Answer mode** (type answers with offline phonetic assist, stamp ✓/✗/○, highlight, and export specific weekly pages or custom ranges locally via vendored `pdf-lib`).
   - Highlight sync fine-tuner (`-200 ms` to `+350 ms`) for speakers or Bluetooth headphones.
   - OS-aware shortcuts (`⌘C` / `⌥ Option + Space` / `⌥R` on Mac; `Ctrl+C` / `Alt + R` / `Ctrl+Shift+Y` on Windows, Chromebook & GoogleBook).
 - **Phonetic Writing Assist (100% Offline):**

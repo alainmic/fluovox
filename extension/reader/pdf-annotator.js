@@ -92,6 +92,8 @@ export function createPdfAnnotator({
   let pagesData = {};
   let undoStack = []; // Array<{ pagesSnapshot }>
   let saveTimer = null;
+  let saveSeq = 0;
+  let pendingSaveKey = '';
   let focusedAnnId = null;
 
   // Phonetic writing helper state for active answer textarea
@@ -122,19 +124,38 @@ export function createPdfAnnotator({
   function scheduleSave() {
     const key = getWorkbookKey();
     if (!key) return;
+    pendingSaveKey = key;
+    const seq = ++saveSeq;
     if (dom.saveStatus) {
       dom.saveStatus.textContent = isEn() ? 'Saving…' : 'Enregistrement…';
     }
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       saveTimer = null;
-      await saveWorkbookAnnotations(key, pagesData);
-      if (dom.saveStatus) {
-        dom.saveStatus.textContent = isEn() ? '✓ Saved locally' : '✓ Enregistré';
+      const snapshot = clonePages(pagesData);
+      await saveWorkbookAnnotations(key, snapshot);
+      if (seq === saveSeq) {
+        pendingSaveKey = '';
+        if (dom.saveStatus) {
+          dom.saveStatus.textContent = isEn() ? '✓ Saved locally' : '✓ Enregistré';
+        }
+        updateToolbarState();
       }
-      updateToolbarState();
     }, 280);
   }
+
+  function flushPendingSave() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const key = pendingSaveKey || getWorkbookKey();
+    if (!key) return;
+    pendingSaveKey = '';
+    const snapshot = clonePages(pagesData);
+    saveWorkbookAnnotations(key, snapshot).catch(() => {});
+  }
+
+  window.addEventListener('pagehide', flushPendingSave);
 
   function renderSwatches() {
     if (!dom.swatchWrap) return;
@@ -1269,16 +1290,14 @@ export function createPdfAnnotator({
       updateToolbarState();
     },
     reset() {
+      flushPendingSave();
       setActive(false);
       pagesData = {};
       undoStack = [];
       focusedAnnId = null;
       activeTextarea = null;
       hideWaPopup();
-      if (saveTimer) {
-        clearTimeout(saveTimer);
-        saveTimer = null;
-      }
+      pendingSaveKey = '';
       updateToolbarState();
     },
     applyI18n() {

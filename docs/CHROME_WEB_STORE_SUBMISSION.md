@@ -1,6 +1,6 @@
 # Chrome Web Store Submission Kit — Fluovox
 
-Use this checklist and copy-paste responses when uploading `dist/fluovox-cws-v1.0.1.zip` in the **Chrome Web Store Developer Dashboard**.
+Use this checklist and copy-paste responses when uploading `dist/fluovox-cws-v1.1.0.zip` in the **Chrome Web Store Developer Dashboard**.
 
 ---
 
@@ -10,7 +10,7 @@ Use this checklist and copy-paste responses when uploading `dist/fluovox-cws-v1.
 bash ./scripts/pack-cws.sh
 ```
 
-This creates `dist/fluovox-cws-v1.0.1.zip` (excluding `shared/local-defaults.json`) and automatically validates:
+This creates `dist/fluovox-cws-v1.1.0.zip` (excluding `shared/local-defaults.json`) and automatically validates:
 - Manifest V3 compliance & `_locales` description lengths (≤ 132 characters)
 - Zero hardcoded API keys or `local-defaults.json` inside the `.zip`
 - Zero unused `localhost` host permissions
@@ -49,9 +49,14 @@ This creates `dist/fluovox-cws-v1.0.1.zip` (excluding `shared/local-defaults.jso
 >   - Reconnaît l'orthographe phonétique en moins de 5 ms (ex. farmasi → pharmacie, wazo → oiseau, bikoz → because, frend → friend).
 >   - Indices visuels pour les homophones (ex. ver 🪱 / verre 🥛 / vert 🟩 / vers ➡️), écoute au survol (🔊), écho de phrase après un point et interrupteur rapide dans le menu de l'extension.
 >
-> • Google Docs & Lecteur PDF apaisant intégré :
->   - Barre flottante déplaçable (même lorsqu'elle est réduite en icône discrète à opacité réglable), bandeau karaoké flottant et lecteur PDF.js intégré (thèmes Crème / Clair / Sombre, réparation automatique des césures et pauses après les titres).
->   - Mode sombre automatique aligné sur le thème système / Chrome.
+> • Lecteur PDF illustré & cahiers scolaires interactifs (100 % local) :
+>   - Affiche les pages PDF originales avec toutes leurs illustrations, cartes, encadrés et tableaux (y compris les cahiers de 250+ pages et les pages pivotées).
+>   - Sélection fluide par colonne/encadré, clic-pour-lire, surlignage mot à mot directement sur la page, détection automatique de la table des matières, recherche plein texte et bibliothèque hors-ligne « Mes cahiers récents » avec reprise automatique à la dernière page.
+>   - Mode « ✏️ Répondre » : tape tes réponses directement sur le cahier avec l'aide à l'écriture phonétique hors-ligne, coche (✓ / ✗ / ○), surligne et exporte uniquement les pages de la semaine en PDF prêt à remettre — 100 % hors-ligne, sans téléversement.
+>   - Ouverture en 1 clic depuis un PDF déjà ouvert dans Chrome + mode Texte calme (Crème / Clair / Sombre).
+>
+> • Google Docs & confort de lecture :
+>   - Barre flottante déplaçable (même lorsqu'elle est réduite en icône discrète à opacité réglable), bandeau karaoké flottant et mode sombre automatique aligné sur le thème système / Chrome.
 >
 > • Prêt pour les écoles et respectueux de la vie privée (Loi 25) :
 >   - Zéro compte élève, zéro publicité, zéro télémétrie.
@@ -80,9 +85,13 @@ This creates `dist/fluovox-cws-v1.0.1.zip` (excluding `shared/local-defaults.jso
 >   - Instant (<5 ms) phonetic spelling suggestions (e.g., bikoz → because, frend → friend, farmasi → pharmacie, wazo → oiseau).
 >   - Visual emoji homophone clues (their / there / they're, ver / verre / vert / vers), hover-to-hear (🔊), optional sentence echo-back on punctuation, and a one-click ON/OFF switch right in the extension menu.
 >
-> • Google Docs & Built-in Calm PDF Reader:
->   - Movable floating toolbar (draggable even when collapsed into a subtle adjustable-opacity icon), live karaoke strip, and vendored PDF.js reader with Calm Cream / Light / Dark themes, hyphenation repair, and natural heading pauses.
->   - Automatic Dark Mode matching your system / Chrome theme.
+> • Visual PDF Workbook Viewer & Interactive Answering (100% Local):
+>   - Renders original illustrated PDF workbooks (250+ pages, diagrams, maps, rotated spreads) with crisp column-aware selection, click-to-read, synchronized word-by-word page highlighting, automatic Table of Contents chapter browsing, full-text search, and an offline "Recent Workbooks" library that resumes your last page.
+>   - "✏️ Answer" mode: type directly on workbook lines with the offline phonetic writing helper, stamp checkmarks (✓ / ✗ / ○), highlight passages, and export only this week's assigned pages (or a custom range) as a clean PDF ready to turn in — 100% offline, zero uploads.
+>   - One-click open from an active Chrome PDF tab + instant Calm Text view (Cream / Light / Dark).
+>
+> • Google Docs & Reading Comfort:
+>   - Movable floating toolbar (draggable even when collapsed into a subtle adjustable-opacity icon), live karaoke strip, and automatic Dark Mode matching your system / Chrome theme.
 >
 > • School-Ready & Privacy-First:
 >   - Zero student accounts, zero ads, zero telemetry or tracking.
