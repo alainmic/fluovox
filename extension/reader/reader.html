@@ -1180,6 +1180,201 @@
       color: #ffffff;
     }
 
+    /* Flexible Weekly Homework PDF Export Modal */
+    .export-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .export-backdrop.show { display: flex; }
+    .export-modal {
+      width: 100%;
+      max-width: 500px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background: var(--paper);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .export-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .export-modal-head h3 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 800;
+    }
+    .export-modal-sub {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .export-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .export-opt {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .export-opt:has(input[type="radio"]:checked) {
+      border-color: #2563eb;
+      background: var(--drop-hover);
+    }
+    .export-opt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .export-opt-row input[type="radio"] {
+      accent-color: #2563eb;
+      width: 15px;
+      height: 15px;
+      margin: 0;
+    }
+    .export-opt-desc {
+      font-size: 12px;
+      color: var(--muted);
+      padding-left: 23px;
+    }
+    .export-picked-wrap {
+      padding-left: 23px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .export-opt:has(input[type="radio"]:checked) .export-picked-wrap {
+      display: flex;
+    }
+    .export-picked-actions {
+      display: flex;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+    .export-link-btn {
+      border: none;
+      background: transparent;
+      color: var(--brand);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 0;
+      cursor: pointer;
+    }
+    .export-link-btn:hover { text-decoration: underline; background: transparent; }
+    .export-picked-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 135px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+    .export-page-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .export-page-chip input { accent-color: #2563eb; margin: 0; }
+    .export-page-chip .chip-cnt {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .export-range-wrap {
+      padding-left: 23px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .export-opt:has(input[type="radio"]:checked) .export-range-wrap {
+      display: flex;
+    }
+    .export-range-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .export-text-input {
+      flex: 1;
+      min-width: 150px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      background: var(--paper);
+      color: var(--text);
+    }
+    .export-text-input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.35);
+      border-color: #2563eb;
+    }
+    .export-range-mode {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .export-range-preview {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    .export-range-preview.err { color: #dc2626; }
+    .export-filename-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .export-filename-field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .export-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
     .text-only-ctrl.hidden { display: none; }
 
     @media (max-width: 720px) {
@@ -1281,8 +1476,89 @@
 
     <div class="group">
       <span class="ann-save-status" id="annSaveStatus"></span>
-      <button type="button" id="annExportPagesBtn" disabled title="Exporter uniquement les pages qui contiennent des réponses (léger pour remettre dans Classroom)">📄 Pages répondues (0 p.)</button>
-      <button type="button" id="annExportFullBtn" class="btn-primary" disabled title="Enregistrer le cahier PDF complet avec toutes les réponses incrustées">💾 PDF complet</button>
+      <button type="button" id="annExportModalBtn" class="btn-primary" disabled title="Choisir les pages à enregistrer en PDF (page actuelle, pages choisies, plage personnalisée ou cahier complet)">💾 Exporter PDF…</button>
+    </div>
+  </div>
+
+  <!-- Flexible Weekly Homework PDF Export Modal -->
+  <div class="export-backdrop" id="exportPdfModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="export-modal">
+      <div class="export-modal-head">
+        <div>
+          <h3 id="exportModalTitle">💾 Exporter mon devoir en PDF</h3>
+          <p class="export-modal-sub" id="exportModalSub">Choisis exactement les pages à remettre (100 % local, hors ligne).</p>
+        </div>
+        <button type="button" id="exportModalCloseBtn" title="Fermer">✕</button>
+      </div>
+
+      <div class="export-options" id="exportOptionsGroup">
+        <label class="export-opt" id="exportOptCurrent">
+          <span class="export-opt-row">
+            <input type="radio" name="exportMode" value="current" checked />
+            <span id="exportOptCurrentLabel">Page actuelle uniquement</span>
+          </span>
+          <span class="export-opt-desc" id="exportOptCurrentDesc">Idéal pour remettre un exercice d'une seule page.</span>
+        </label>
+
+        <label class="export-opt" id="exportOptPick">
+          <span class="export-opt-row">
+            <input type="radio" name="exportMode" value="pick" />
+            <span id="exportOptPickLabel">Choisir parmi les pages répondues</span>
+          </span>
+          <span class="export-opt-desc" id="exportOptPickDesc">Coche uniquement les pages de cette semaine.</span>
+          <div class="export-picked-wrap">
+            <div class="export-picked-actions">
+              <button type="button" class="export-link-btn" id="exportPickAllBtn">Tout sélectionner</button>
+              <button type="button" class="export-link-btn" id="exportPickNoneBtn">Aucune</button>
+            </div>
+            <div class="export-picked-list" id="exportPickedList"></div>
+          </div>
+        </label>
+
+        <label class="export-opt" id="exportOptRange">
+          <span class="export-opt-row">
+            <input type="radio" name="exportMode" value="range" />
+            <span id="exportOptRangeLabel">Plage de pages personnalisée</span>
+          </span>
+          <span class="export-opt-desc" id="exportOptRangeDesc">Ex. : 44-47 ou 44, 46-48</span>
+          <div class="export-range-wrap">
+            <div class="export-range-row">
+              <input type="text" class="export-text-input" id="exportRangeInput" placeholder="Ex. : 44-47, 52" />
+              <label class="export-range-mode" id="exportUsePrintedWrap" style="display:none">
+                <input type="checkbox" id="exportUsePrintedCb" checked />
+                <span id="exportUsePrintedLabel">Numéros du cahier</span>
+              </label>
+            </div>
+            <div class="export-range-preview" id="exportRangePreview"></div>
+          </div>
+        </label>
+
+        <label class="export-opt" id="exportOptAllAnswered">
+          <span class="export-opt-row">
+            <input type="radio" name="exportMode" value="all_answered" />
+            <span id="exportOptAllAnsweredLabel">Toutes les pages répondues</span>
+          </span>
+          <span class="export-opt-desc" id="exportOptAllAnsweredDesc">Exporte chaque page contenant au moins une réponse ou annotation.</span>
+        </label>
+
+        <label class="export-opt" id="exportOptFull">
+          <span class="export-opt-row">
+            <input type="radio" name="exportMode" value="full" />
+            <span id="exportOptFullLabel">Cahier PDF complet</span>
+          </span>
+          <span class="export-opt-desc" id="exportOptFullDesc">Toutes les pages du cahier avec tes réponses incrustées.</span>
+        </label>
+      </div>
+
+      <div class="export-filename-field">
+        <label for="exportFilenameInput" id="exportFilenameLabel">Nom du fichier PDF</label>
+        <input type="text" class="export-text-input" id="exportFilenameInput" />
+      </div>
+
+      <div class="export-modal-footer">
+        <button type="button" id="exportCancelBtn">Annuler</button>
+        <button type="button" id="exportConfirmBtn" class="btn-primary">💾 Télécharger le PDF</button>
+      </div>
     </div>
   </div>
 

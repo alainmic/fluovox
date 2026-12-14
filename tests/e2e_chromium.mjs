@@ -463,12 +463,14 @@ try {
   assert.equal(restoredCounts.stamps, 1);
   assert.equal(restoredCounts.highlights, 1);
 
-  // Trigger offline filled-PDF export (answered pages only) and verify valid %PDF- bytes download
+  // Trigger offline filled-PDF export via the flexible Export Modal and verify valid %PDF- bytes download
   await readerPage.click('#annotateModeBtn');
-  await readerPage.waitForSelector('#annExportPagesBtn:not([disabled])', { timeout: 4000 });
+  await readerPage.waitForSelector('#annExportModalBtn:not([disabled])', { timeout: 4000 });
+  await readerPage.click('#annExportModalBtn');
+  await readerPage.waitForSelector('#exportPdfModal.show', { timeout: 4000 });
   const [download] = await Promise.all([
     readerPage.waitForEvent('download', { timeout: 15000 }),
-    readerPage.click('#annExportPagesBtn')
+    readerPage.click('#exportConfirmBtn')
   ]);
   const dlPath = await download.path();
   assert.ok(dlPath, 'Expected downloaded filled PDF path');

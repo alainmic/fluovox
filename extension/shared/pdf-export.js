@@ -208,25 +208,86 @@ function drawAnnotationsOnPage(page, annotations, font) {
 }
 
 /**
+ * Parse a user-entered page range string (e.g. "44-47, 52" or "1, 3-5") into sorted unique
+ * 1-based PDF page numbers. When `usePrintedNumbers` is true and `printedOffset > 0`,
+ * entered numbers are treated as printed workbook page numbers and shifted by `printedOffset`.
+ */
+export function parsePageRangeInput(inputStr, totalPages, printedOffset = 0, usePrintedNumbers = false) {
+  const maxPage = Math.max(1, Math.round(Number(totalPages) || 1));
+  const offset = usePrintedNumbers && Number(printedOffset) > 0 ? Math.round(Number(printedOffset)) : 0;
+  const raw = String(inputStr || '').trim();
+  if (!raw) return { pages: [], invalidTokens: [] };
+
+  const tokens = raw.split(/[,;]+/).map((t) => t.trim()).filter(Boolean);
+  const pageSet = new Set();
+  const invalidTokens = [];
+
+  for (const tok of tokens) {
+    const rangeMatch = tok.match(/^(\d{1,4})\s*[-–—]\s*(\d{1,4})$/);
+    if (rangeMatch) {
+      let a = Number(rangeMatch[1]) + offset;
+      let b = Number(rangeMatch[2]) + offset;
+      if (a > b) [a, b] = [b, a];
+      const clampedStart = Math.max(1, a);
+      const clampedEnd = Math.min(maxPage, b);
+      if (clampedStart > clampedEnd) {
+        invalidTokens.push(tok);
+      } else {
+        for (let p = clampedStart; p <= clampedEnd; p++) pageSet.add(p);
+      }
+      continue;
+    }
+
+    const singleMatch = tok.match(/^(\d{1,4})$/);
+    if (singleMatch) {
+      const p = Number(singleMatch[1]) + offset;
+      if (p >= 1 && p <= maxPage) pageSet.add(p);
+      else invalidTokens.push(tok);
+      continue;
+    }
+
+    invalidTokens.push(tok);
+  }
+
+  return {
+    pages: [...pageSet].sort((a, b) => a - b),
+    invalidTokens
+  };
+}
+
+/**
  * Bake annotations onto the original PDF bytes and return a ready-to-download `Uint8Array`.
  *
  * @param {Uint8Array|ArrayBuffer} sourceBytes - Raw bytes of the open PDF
  * @param {Record<number, Array>} pagesMap - Map of 1-based pageNum -> annotations array
- * @param {{ onlyAnnotatedPages?: boolean }} [options]
+ * @param {{ onlyAnnotatedPages?: boolean, pageNumbers?: number[] | null }} [options]
  * @returns {Promise<{ bytes: Uint8Array, exportedPages: number }>}
  */
-export async function exportAnnotatedPdfBytes(sourceBytes, pagesMap, { onlyAnnotatedPages = false } = {}) {
+export async function exportAnnotatedPdfBytes(
+  sourceBytes,
+  pagesMap,
+  { onlyAnnotatedPages = false, pageNumbers = null } = {}
+) {
   const cleanPages = sanitizePagesMap(pagesMap);
   const annotatedPageNums = getAnnotatedPageNumbers(cleanPages);
   const raw = sourceBytes instanceof Uint8Array ? sourceBytes : new Uint8Array(sourceBytes);
   const srcDoc = await PDFDocument.load(raw, { ignoreEncryption: true });
   const totalPages = srcDoc.getPageCount();
 
-  if (onlyAnnotatedPages && annotatedPageNums.length > 0) {
+  // Explicit page subset (e.g. current page, selected answered pages, or custom weekly range)
+  let targetSubset = null;
+  if (Array.isArray(pageNumbers) && pageNumbers.length > 0) {
+    const uniq = [...new Set(pageNumbers.map((p) => Math.round(Number(p))))]
+      .filter((p) => Number.isFinite(p) && p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
+    if (uniq.length > 0) targetSubset = uniq;
+  } else if (onlyAnnotatedPages && annotatedPageNums.length > 0) {
+    targetSubset = annotatedPageNums.filter((p) => p >= 1 && p <= totalPages);
+  }
+
+  if (targetSubset && targetSubset.length > 0) {
     const outDoc = await PDFDocument.create();
-    const validZeroBased = annotatedPageNums
-      .filter((p) => p >= 1 && p <= totalPages)
-      .map((p) => p - 1);
+    const validZeroBased = targetSubset.map((p) => p - 1);
     const copiedPages = await outDoc.copyPages(srcDoc, validZeroBased);
     const font = await outDoc.embedFont(StandardFonts.Helvetica);
 

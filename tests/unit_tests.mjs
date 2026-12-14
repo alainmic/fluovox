@@ -45,6 +45,7 @@ import {
   hexToRgbComponents,
   sanitizeForWinAnsi,
   viewportPointToPdf,
+  parsePageRangeInput,
   exportAnnotatedPdfBytes
 } from '../extension/shared/pdf-export.js';
 import { PDFDocument, degrees } from '../extension/vendor/pdf-lib/pdf-lib.esm.min.js';
@@ -1131,4 +1132,17 @@ test('pdf-export maps all 4 rotations accurately, sanitizes French WinAnsi, and 
   assert.equal(subset.exportedPages, 2);
   const subsetDoc = await PDFDocument.load(subset.bytes);
   assert.equal(subsetDoc.getPageCount(), 2);
+
+  // 3) Explicit custom weekly page subset & printed-page range parser
+  const rangePdf = parsePageRangeInput('44-47, 52', 282, 11, true);
+  assert.deepEqual(rangePdf, { pages: [55, 56, 57, 58, 63], invalidTokens: [] });
+  const rangeRaw = parsePageRangeInput('3, 1-2', 5, 11, false);
+  assert.deepEqual(rangeRaw, { pages: [1, 2, 3], invalidTokens: [] });
+  const rangeBad = parsePageRangeInput('2, abc, 999', 10, 0, false);
+  assert.deepEqual(rangeBad, { pages: [2], invalidTokens: ['abc', '999'] });
+
+  const singlePage = await exportAnnotatedPdfBytes(srcBytes, annotations, { pageNumbers: [2] });
+  assert.equal(singlePage.exportedPages, 1);
+  const singleDoc = await PDFDocument.load(singlePage.bytes);
+  assert.equal(singleDoc.getPageCount(), 1);
 });

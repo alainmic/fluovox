@@ -175,6 +175,7 @@ const annotator = createPdfAnnotator({
   getPdfTitle: () => pdfTitle,
   getWorkbookKey: () => pdfStorageKey,
   getCurrentPage: () => currentPage,
+  getPrintedPageOffset: () => printedPageOffset,
   getPageSlots: () => pageSlots,
   getUiLang: () => uiLang,
   getSettings: () => currentSettings,

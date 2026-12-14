@@ -16,7 +16,7 @@ import {
   saveWorkbookAnnotations,
   loadWorkbookAnnotations
 } from '../shared/pdf-annotations.js';
-import { exportAnnotatedPdfBytes } from '../shared/pdf-export.js';
+import { exportAnnotatedPdfBytes, parsePageRangeInput } from '../shared/pdf-export.js';
 
 const INK_COLORS = ['#1d4ed8', '#0f172a', '#dc2626', '#15803d'];
 const HL_COLORS = ['#fde047', '#86efac', '#f9a8d4', '#93c5fd'];
@@ -27,6 +27,7 @@ export function createPdfAnnotator({
   getPdfTitle,
   getWorkbookKey,
   getCurrentPage,
+  getPrintedPageOffset,
   getPageSlots,
   getUiLang,
   getSettings,
@@ -46,8 +47,35 @@ export function createPdfAnnotator({
     undoBtn: document.getElementById('annUndoBtn'),
     clearPageBtn: document.getElementById('annClearPageBtn'),
     saveStatus: document.getElementById('annSaveStatus'),
-    exportPagesBtn: document.getElementById('annExportPagesBtn'),
-    exportFullBtn: document.getElementById('annExportFullBtn'),
+    exportModalBtn: document.getElementById('annExportModalBtn'),
+    exportModal: document.getElementById('exportPdfModal'),
+    exportModalTitle: document.getElementById('exportModalTitle'),
+    exportModalSub: document.getElementById('exportModalSub'),
+    exportModalCloseBtn: document.getElementById('exportModalCloseBtn'),
+    exportOptCurrentLabel: document.getElementById('exportOptCurrentLabel'),
+    exportOptCurrentDesc: document.getElementById('exportOptCurrentDesc'),
+    exportOptPick: document.getElementById('exportOptPick'),
+    exportOptPickLabel: document.getElementById('exportOptPickLabel'),
+    exportOptPickDesc: document.getElementById('exportOptPickDesc'),
+    exportPickAllBtn: document.getElementById('exportPickAllBtn'),
+    exportPickNoneBtn: document.getElementById('exportPickNoneBtn'),
+    exportPickedList: document.getElementById('exportPickedList'),
+    exportOptRangeLabel: document.getElementById('exportOptRangeLabel'),
+    exportOptRangeDesc: document.getElementById('exportOptRangeDesc'),
+    exportRangeInput: document.getElementById('exportRangeInput'),
+    exportUsePrintedWrap: document.getElementById('exportUsePrintedWrap'),
+    exportUsePrintedCb: document.getElementById('exportUsePrintedCb'),
+    exportUsePrintedLabel: document.getElementById('exportUsePrintedLabel'),
+    exportRangePreview: document.getElementById('exportRangePreview'),
+    exportOptAllAnswered: document.getElementById('exportOptAllAnswered'),
+    exportOptAllAnsweredLabel: document.getElementById('exportOptAllAnsweredLabel'),
+    exportOptAllAnsweredDesc: document.getElementById('exportOptAllAnsweredDesc'),
+    exportOptFullLabel: document.getElementById('exportOptFullLabel'),
+    exportOptFullDesc: document.getElementById('exportOptFullDesc'),
+    exportFilenameLabel: document.getElementById('exportFilenameLabel'),
+    exportFilenameInput: document.getElementById('exportFilenameInput'),
+    exportCancelBtn: document.getElementById('exportCancelBtn'),
+    exportConfirmBtn: document.getElementById('exportConfirmBtn'),
     waPopup: document.getElementById('readerWaPopup'),
     waHead: document.getElementById('readerWaHead'),
     waCloseBtn: document.getElementById('readerWaCloseBtn'),
@@ -178,15 +206,12 @@ export function createPdfAnnotator({
       const curList = (pagesData[getCurrentPage()] || []).filter(isNonEmptyAnnotation);
       dom.clearPageBtn.disabled = curList.length === 0;
     }
-    if (dom.exportPagesBtn) {
-      dom.exportPagesBtn.disabled = annPages.length === 0;
-      dom.exportPagesBtn.textContent = isEn()
-        ? `📄 Export answered (${annPages.length}p)`
-        : `📄 Pages répondues (${annPages.length} p.)`;
-    }
-    if (dom.exportFullBtn) {
-      dom.exportFullBtn.disabled = !hasPdf;
-      dom.exportFullBtn.textContent = isEn() ? '💾 Save full PDF' : '💾 PDF complet';
+    if (dom.exportModalBtn) {
+      dom.exportModalBtn.disabled = !hasPdf;
+      const base = isEn() ? '💾 Export PDF…' : '💾 Exporter PDF…';
+      dom.exportModalBtn.textContent = annPages.length > 0
+        ? (isEn() ? `💾 Export PDF (${annPages.length}p)…` : `💾 Exporter PDF (${annPages.length} p.)…`)
+        : base;
     }
   }
 
@@ -867,10 +892,213 @@ export function createPdfAnnotator({
   }
 
   // =========================================================================
-  // LOCAL OFFLINE PDF EXPORT (FULL OR ANNOTATED-PAGES-ONLY)
+  // FLEXIBLE WEEKLY HOMEWORK PDF EXPORT MODAL (100% LOCAL & OFFLINE)
   // =========================================================================
 
-  async function triggerExport({ onlyAnnotatedPages = false } = {}) {
+  let userEditedFilename = false;
+
+  function formatPageLabel(pdfPage) {
+    const off = Number(getPrintedPageOffset?.() || 0);
+    const printed = off > 0 ? pdfPage - off : null;
+    if (printed && printed >= 1) {
+      return isEn() ? `Book p. ${printed} (PDF ${pdfPage})` : `Cahier p. ${printed} (PDF ${pdfPage})`;
+    }
+    return `Page ${pdfPage}`;
+  }
+
+  function formatShortPageNumber(pdfPage) {
+    const off = Number(getPrintedPageOffset?.() || 0);
+    const printed = off > 0 ? pdfPage - off : null;
+    return printed && printed >= 1 ? printed : pdfPage;
+  }
+
+  function getSelectedExportMode() {
+    const checked = dom.exportModal?.querySelector('input[name="exportMode"]:checked');
+    return checked ? checked.value : 'current';
+  }
+
+  function getPickedExportPages() {
+    if (!dom.exportPickedList) return [];
+    return [...dom.exportPickedList.querySelectorAll('input[type="checkbox"]:checked')]
+      .map((cb) => Number(cb.value))
+      .filter((n) => Number.isFinite(n) && n >= 1)
+      .sort((a, b) => a - b);
+  }
+
+  function computeResolvedExportTarget() {
+    const pdfDoc = getPdfDoc();
+    const totalPages = pdfDoc?.numPages || 1;
+    const mode = getSelectedExportMode();
+    const curPage = Math.max(1, Math.min(totalPages, getCurrentPage()));
+    const annPages = getAnnotatedPageNumbers(pagesData);
+    const off = Number(getPrintedPageOffset?.() || 0);
+
+    if (mode === 'current') {
+      return { pageNumbers: [curPage], isFull: false, invalid: [] };
+    }
+    if (mode === 'pick') {
+      return { pageNumbers: getPickedExportPages(), isFull: false, invalid: [] };
+    }
+    if (mode === 'range') {
+      const usePrinted = off > 0 && Boolean(dom.exportUsePrintedCb?.checked);
+      const parsed = parsePageRangeInput(dom.exportRangeInput?.value || '', totalPages, off, usePrinted);
+      return { pageNumbers: parsed.pages, isFull: false, invalid: parsed.invalidTokens };
+    }
+    if (mode === 'all_answered') {
+      return { pageNumbers: annPages, isFull: false, invalid: [] };
+    }
+    return { pageNumbers: null, isFull: true, invalid: [] };
+  }
+
+  function buildSuggestedFilename(resolved) {
+    const base = (getPdfTitle() || 'cahier').replace(/\.pdf$/i, '').trim() || 'cahier';
+    if (resolved.isFull) {
+      return `${base}${isEn() ? '-filled.pdf' : '-rempli.pdf'}`;
+    }
+    const nums = resolved.pageNumbers || [];
+    if (nums.length === 1) {
+      return `${base}-p${formatShortPageNumber(nums[0])}.pdf`;
+    }
+    if (nums.length > 1) {
+      const first = formatShortPageNumber(nums[0]);
+      const last = formatShortPageNumber(nums[nums.length - 1]);
+      return `${base}-p${first}-${last}.pdf`;
+    }
+    return `${base}${isEn() ? '-pages.pdf' : '-pages.pdf'}`;
+  }
+
+  function refreshExportModalState() {
+    const pdfDoc = getPdfDoc();
+    const totalPages = pdfDoc?.numPages || 1;
+    const resolved = computeResolvedExportTarget();
+    const mode = getSelectedExportMode();
+
+    if (dom.exportRangePreview) {
+      if (mode === 'range') {
+        if (resolved.invalid.length > 0) {
+          dom.exportRangePreview.className = 'export-range-preview err';
+          dom.exportRangePreview.textContent = isEn()
+            ? `Invalid entry: ${resolved.invalid.join(', ')}`
+            : `Entrée invalide : ${resolved.invalid.join(', ')}`;
+        } else if (resolved.pageNumbers.length > 0) {
+          dom.exportRangePreview.className = 'export-range-preview';
+          const n = resolved.pageNumbers.length;
+          const first = resolved.pageNumbers[0];
+          const last = resolved.pageNumbers[n - 1];
+          dom.exportRangePreview.textContent = isEn()
+            ? `→ ${n} page${n > 1 ? 's' : ''} selected (PDF ${first}${n > 1 ? `–${last}` : ''})`
+            : `→ ${n} page${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''} (PDF ${first}${n > 1 ? `–${last}` : ''})`;
+        } else {
+          dom.exportRangePreview.className = 'export-range-preview';
+          dom.exportRangePreview.textContent = '';
+        }
+      } else {
+        dom.exportRangePreview.textContent = '';
+      }
+    }
+
+    if (!userEditedFilename && dom.exportFilenameInput) {
+      dom.exportFilenameInput.value = buildSuggestedFilename(resolved);
+    }
+
+    const count = resolved.isFull ? totalPages : (resolved.pageNumbers?.length || 0);
+    const canExport = Boolean(pdfDoc) && count > 0 && resolved.invalid.length === 0;
+    if (dom.exportConfirmBtn) {
+      dom.exportConfirmBtn.disabled = !canExport;
+      dom.exportConfirmBtn.textContent = isEn()
+        ? `💾 Download PDF (${count}p)`
+        : `💾 Télécharger (${count} p.)`;
+    }
+  }
+
+  function openExportModal() {
+    const pdfDoc = getPdfDoc();
+    if (!pdfDoc || !dom.exportModal) return;
+    hideWaPopup();
+    userEditedFilename = false;
+
+    const totalPages = pdfDoc.numPages || 1;
+    const curPage = Math.max(1, Math.min(totalPages, getCurrentPage()));
+    const annPages = getAnnotatedPageNumbers(pagesData);
+    const off = Number(getPrintedPageOffset?.() || 0);
+
+    // Populate labels dynamically with current page & workbook printed page numbers
+    if (dom.exportOptCurrentLabel) {
+      dom.exportOptCurrentLabel.textContent = isEn()
+        ? `Current page only — ${formatPageLabel(curPage)}`
+        : `Page actuelle uniquement — ${formatPageLabel(curPage)}`;
+    }
+    if (dom.exportOptAllAnsweredLabel) {
+      dom.exportOptAllAnsweredLabel.textContent = isEn()
+        ? `All answered pages (${annPages.length} page${annPages.length > 1 ? 's' : ''})`
+        : `Toutes les pages répondues (${annPages.length} page${annPages.length > 1 ? 's' : ''})`;
+    }
+    if (dom.exportOptFullLabel) {
+      dom.exportOptFullLabel.textContent = isEn()
+        ? `Full workbook PDF (${totalPages} pages)`
+        : `Cahier PDF complet (${totalPages} pages)`;
+    }
+
+    // Show/hide answered-page options cleanly
+    const hasAnswered = annPages.length > 0;
+    if (dom.exportOptPick) dom.exportOptPick.style.display = hasAnswered ? 'flex' : 'none';
+    if (dom.exportOptAllAnswered) dom.exportOptAllAnswered.style.display = hasAnswered ? 'flex' : 'none';
+
+    // Build clickable page checkboxes for weekly subset picking
+    if (dom.exportPickedList) {
+      dom.exportPickedList.innerHTML = '';
+      for (const pno of annPages) {
+        const cnt = (pagesData[pno] || []).filter(isNonEmptyAnnotation).length;
+        const lbl = document.createElement('label');
+        lbl.className = 'export-page-chip';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = String(pno);
+        // Pre-check current page if answered, otherwise pre-check all when <= 5 pages (or last 3 pages)
+        cb.checked = annPages.length <= 5 ? true : pno === curPage;
+        cb.addEventListener('change', () => refreshExportModalState());
+        const txt = document.createElement('span');
+        txt.textContent = formatPageLabel(pno);
+        const badge = document.createElement('span');
+        badge.className = 'chip-cnt';
+        badge.textContent = `· ${cnt}`;
+        lbl.append(cb, txt, badge);
+        dom.exportPickedList.appendChild(lbl);
+      }
+      // Guarantee at least one checkbox is pre-selected
+      if (hasAnswered && getPickedExportPages().length === 0) {
+        const firstCb = dom.exportPickedList.querySelector('input[type="checkbox"]');
+        if (firstCb) firstCb.checked = true;
+      }
+    }
+
+    // Printed workbook numbering toggle for custom ranges
+    if (dom.exportUsePrintedWrap) {
+      dom.exportUsePrintedWrap.style.display = off > 0 ? 'inline-flex' : 'none';
+    }
+    if (dom.exportRangeInput) {
+      const defNum = formatShortPageNumber(curPage);
+      dom.exportRangeInput.value = String(defNum);
+    }
+
+    // Smart default radio selection:
+    // - Multiple answered pages -> "pick" so student can immediately select this week's pages!
+    // - 1 answered page (or none) -> "current" if current page is answered, else "all_answered"
+    let defaultMode = 'current';
+    if (annPages.length > 1) defaultMode = 'pick';
+    else if (annPages.length === 1 && annPages[0] !== curPage) defaultMode = 'all_answered';
+    const targetRadio = dom.exportModal.querySelector(`input[name="exportMode"][value="${defaultMode}"]`);
+    if (targetRadio) targetRadio.checked = true;
+
+    refreshExportModalState();
+    dom.exportModal.classList.add('show');
+  }
+
+  function closeExportModal() {
+    dom.exportModal?.classList.remove('show');
+  }
+
+  async function runExportFromModal() {
     const pdfDoc = getPdfDoc();
     if (!pdfDoc) return;
     if (saveTimer) {
@@ -879,31 +1107,30 @@ export function createPdfAnnotator({
       await saveWorkbookAnnotations(getWorkbookKey(), pagesData);
     }
 
-    const annPages = getAnnotatedPageNumbers(pagesData);
-    if (onlyAnnotatedPages && !annPages.length) {
-      showNotice(
-        isEn() ? 'Add at least one answer before exporting answered pages.' : 'Ajoute au moins une réponse avant d’exporter les pages répondues.',
-        3500
-      );
-      return;
-    }
+    const resolved = computeResolvedExportTarget();
+    if (!resolved.isFull && (!resolved.pageNumbers || !resolved.pageNumbers.length)) return;
 
-    const busyMsg = onlyAnnotatedPages
-      ? (isEn() ? `Preparing ${annPages.length} answered page(s)…` : `Préparation de ${annPages.length} page(s) répondue(s)…`)
-      : (isEn() ? 'Building filled PDF locally…' : 'Création du PDF rempli (100 % local)…');
-    showNotice(busyMsg);
+    let filename = (dom.exportFilenameInput?.value || buildSuggestedFilename(resolved)).trim();
+    if (!filename) filename = buildSuggestedFilename(resolved);
+    if (!/\.pdf$/i.test(filename)) filename += '.pdf';
+    // Strip illegal path characters safely
+    filename = filename.replace(/[\\/:*?"<>|]+/g, '-');
+
+    closeExportModal();
+
+    const targetCount = resolved.isFull ? pdfDoc.numPages : resolved.pageNumbers.length;
+    showNotice(
+      isEn()
+        ? `Building PDF (${targetCount} page${targetCount > 1 ? 's' : ''}) locally…`
+        : `Création du PDF (${targetCount} page${targetCount > 1 ? 's' : ''}) en local…`
+    );
 
     try {
       const sourceBytes = await pdfDoc.getData();
       const { bytes, exportedPages } = await exportAnnotatedPdfBytes(sourceBytes, pagesData, {
-        onlyAnnotatedPages
+        onlyAnnotatedPages: false,
+        pageNumbers: resolved.isFull ? null : resolved.pageNumbers
       });
-
-      const baseName = (getPdfTitle() || 'cahier').replace(/\.pdf$/i, '').trim() || 'cahier';
-      const suffix = onlyAnnotatedPages
-        ? (isEn() ? '-answered-pages.pdf' : '-pages-repondues.pdf')
-        : (isEn() ? '-filled.pdf' : '-rempli.pdf');
-      const filename = `${baseName}${suffix}`;
 
       const blob = new Blob([bytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
@@ -985,8 +1212,33 @@ export function createPdfAnnotator({
     updateToolbarState();
   });
 
-  dom.exportPagesBtn?.addEventListener('click', () => triggerExport({ onlyAnnotatedPages: true }));
-  dom.exportFullBtn?.addEventListener('click', () => triggerExport({ onlyAnnotatedPages: false }));
+  dom.exportModalBtn?.addEventListener('click', openExportModal);
+  dom.exportModalCloseBtn?.addEventListener('click', closeExportModal);
+  dom.exportCancelBtn?.addEventListener('click', closeExportModal);
+  dom.exportConfirmBtn?.addEventListener('click', runExportFromModal);
+  dom.exportModal?.addEventListener('click', (e) => {
+    if (e.target === dom.exportModal) closeExportModal();
+  });
+  dom.exportModal?.querySelectorAll('input[name="exportMode"]').forEach((radio) => {
+    radio.addEventListener('change', () => refreshExportModalState());
+  });
+  dom.exportPickAllBtn?.addEventListener('click', () => {
+    dom.exportPickedList?.querySelectorAll('input[type="checkbox"]').forEach((cb) => { cb.checked = true; });
+    refreshExportModalState();
+  });
+  dom.exportPickNoneBtn?.addEventListener('click', () => {
+    dom.exportPickedList?.querySelectorAll('input[type="checkbox"]').forEach((cb) => { cb.checked = false; });
+    refreshExportModalState();
+  });
+  dom.exportRangeInput?.addEventListener('input', () => {
+    const rangeRadio = dom.exportModal?.querySelector('input[name="exportMode"][value="range"]');
+    if (rangeRadio) rangeRadio.checked = true;
+    refreshExportModalState();
+  });
+  dom.exportUsePrintedCb?.addEventListener('change', () => refreshExportModalState());
+  dom.exportFilenameInput?.addEventListener('input', () => {
+    userEditedFilename = true;
+  });
 
   renderSwatches();
 
@@ -1046,6 +1298,21 @@ export function createPdfAnnotator({
           dom.clearPageBtn.textContent = '🗑️ Page';
           dom.clearPageBtn.title = 'Clear annotations on current page';
         }
+        if (dom.exportModalTitle) dom.exportModalTitle.textContent = '💾 Export Homework as PDF';
+        if (dom.exportModalSub) dom.exportModalSub.textContent = 'Choose the exact pages to submit (100% local & offline).';
+        if (dom.exportOptCurrentDesc) dom.exportOptCurrentDesc.textContent = 'Best for submitting a single-page exercise.';
+        if (dom.exportOptPickLabel) dom.exportOptPickLabel.textContent = 'Pick specific answered pages';
+        if (dom.exportOptPickDesc) dom.exportOptPickDesc.textContent = 'Check only the pages assigned this week.';
+        if (dom.exportPickAllBtn) dom.exportPickAllBtn.textContent = 'Select all';
+        if (dom.exportPickNoneBtn) dom.exportPickNoneBtn.textContent = 'None';
+        if (dom.exportOptRangeLabel) dom.exportOptRangeLabel.textContent = 'Custom page range';
+        if (dom.exportOptRangeDesc) dom.exportOptRangeDesc.textContent = 'E.g., 44-47 or 44, 46-48';
+        if (dom.exportRangeInput) dom.exportRangeInput.placeholder = 'E.g., 44-47, 52';
+        if (dom.exportUsePrintedLabel) dom.exportUsePrintedLabel.textContent = 'Workbook page #s';
+        if (dom.exportOptAllAnsweredDesc) dom.exportOptAllAnsweredDesc.textContent = 'Exports every page with at least one answer or mark.';
+        if (dom.exportOptFullDesc) dom.exportOptFullDesc.textContent = 'Every page of the workbook with your answers baked in.';
+        if (dom.exportFilenameLabel) dom.exportFilenameLabel.textContent = 'PDF file name';
+        if (dom.exportCancelBtn) dom.exportCancelBtn.textContent = 'Cancel';
       }
       updateToolbarState();
     },
