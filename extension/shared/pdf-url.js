@@ -31,12 +31,39 @@ export function extractGoogleDriveFileId(url) {
 }
 
 /**
+ * Unwrap Chrome's built-in Android / GoogleBook native PDF viewer URL:
+ * e.g. `chrome-native://pdf/link?url=https%3A%2F%2F...` or `chrome-native://pdf/link?url=file%3A%2F%2F...`
+ * @param {string} rawUrl
+ * @returns {string}
+ */
+export function unwrapChromeNativePdfUrl(rawUrl) {
+  let s = String(rawUrl || '').trim();
+  if (!/^chrome-native:\/\/pdf\b/i.test(s)) return s;
+  try {
+    const u = new URL(s);
+    let inner = u.searchParams.get('url') || u.searchParams.get('src') || '';
+    if (inner && /^(https?|file|content)%3A/i.test(inner)) {
+      try { inner = decodeURIComponent(inner); } catch { /* keep inner */ }
+    }
+    if (inner) return inner.trim();
+  } catch {
+    // fallback manual query parse if chrome-native:// URL parsing differs
+    const m = s.match(/[?&](?:url|src)=([^&]+)/i);
+    if (m) {
+      try { return decodeURIComponent(m[1]).trim(); } catch { return m[1].trim(); }
+    }
+  }
+  return s;
+}
+
+/**
  * Derive a clean filename/title from a PDF URL or browser tab title.
  * @param {string} rawUrl
  * @param {string} [rawTitle]
  * @returns {string}
  */
 export function inferPdfTitle(rawUrl, rawTitle = '') {
+  const unwrapped = unwrapChromeNativePdfUrl(rawUrl);
   const cleanedTabTitle = String(rawTitle || '')
     .replace(/\s*[-–—]\s*(Google Drive|Chrome|Google Chrome)\s*$/i, '')
     .trim();
@@ -44,43 +71,56 @@ export function inferPdfTitle(rawUrl, rawTitle = '') {
     return cleanedTabTitle;
   }
   try {
-    const u = new URL(String(rawUrl || ''));
+    const u = new URL(unwrapped);
     const seg = decodeURIComponent((u.pathname.split('/').pop() || '').trim());
     if (seg && /\.pdf$/i.test(seg)) return seg;
   } catch {
     // ignore
   }
-  if (cleanedTabTitle && cleanedTabTitle.length <= 120) return cleanedTabTitle;
+  if (cleanedTabTitle && cleanedTabTitle.length <= 120 && !/^chrome-native:/i.test(cleanedTabTitle)) {
+    return cleanedTabTitle;
+  }
   return 'Document PDF';
 }
 
 /**
  * Check whether a Chrome tab currently has a PDF loaded (excluding Fluovox's own reader page).
+ * Supports Desktop Chrome, Android/GoogleBook `chrome-native://pdf/...`, `file://`, `content://`,
+ * web `http(s)://`, and Google Drive file viewers.
  * @param {{ url?: string, title?: string } | null | undefined} tab
  * @param {string} [ownExtensionId]
  * @returns {boolean}
  */
 export function isPdfTab(tab, ownExtensionId = '') {
-  const url = String(tab?.url || '').trim();
-  if (!url) return false;
+  const rawUrl = String(tab?.url || '').trim();
+  if (!rawUrl) return false;
   // Already open in Fluovox's own reader!
-  if (ownExtensionId && url.startsWith(`chrome-extension://${ownExtensionId}/reader/`)) {
+  if (ownExtensionId && rawUrl.startsWith(`chrome-extension://${ownExtensionId}/reader/`)) {
     return false;
   }
-  if (/^chrome(-extension)?:\/\//i.test(url)) {
-    // Chrome's internal PDF viewer extension ID (mhjfbmdgcfjbbpaeojofohoefgiehjai)
-    return url.startsWith('chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/');
+  // Android / GoogleBook Chrome native PDF viewer (`chrome-native://pdf/link?url=...`)
+  if (/^chrome-native:\/\/pdf\b/i.test(rawUrl)) return true;
+
+  if (/^chrome(-extension)?:\/\//i.test(rawUrl)) {
+    // Desktop Chrome's internal PDF viewer extension ID (mhjfbmdgcfjbbpaeojofohoefgiehjai)
+    return rawUrl.startsWith('chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/');
+  }
+
+  const url = unwrapChromeNativePdfUrl(rawUrl);
+  const title = String(tab?.title || '').trim();
+
+  if (/^content:\/\//i.test(url)) {
+    return /\.pdf\b/i.test(url) || /\.pdf\b/i.test(title) || /pdf/i.test(url);
   }
   if (!/^(https?|file):\/\//i.test(url)) return false;
 
   if (/\.pdf(\?|#|$)/i.test(url)) return true;
 
-  const title = String(tab?.title || '').trim();
   if (/\.pdf(\s*[-–—].*)?$/i.test(title)) return true;
 
-  // Google Drive viewer tab showing a PDF
+  // Google Drive file viewer tab (many Drive PDFs don't have ".pdf" in their display name!)
   const driveId = extractGoogleDriveFileId(url);
-  if (driveId && (/\.pdf/i.test(title) || /pdf/i.test(url))) return true;
+  if (driveId) return true;
 
   // Common CMS/LMS PDF streaming endpoints (e.g. /pdf/12345 or ?format=pdf)
   try {
@@ -98,7 +138,7 @@ export function isPdfTab(tab, ownExtensionId = '') {
  * @param {string} rawUrl
  * @param {string} [rawTitle]
  * @returns {{
- *   kind: 'file' | 'gdrive' | 'web',
+ *   kind: 'file' | 'content' | 'gdrive' | 'web',
  *   fetchUrl: string,
  *   originalUrl: string,
  *   title: string,
@@ -106,18 +146,29 @@ export function isPdfTab(tab, ownExtensionId = '') {
  * } | null}
  */
 export function resolvePdfOpenTarget(rawUrl, rawTitle = '') {
-  const url = String(rawUrl || '').trim();
-  if (!url) return null;
+  const original = String(rawUrl || '').trim();
+  if (!original) return null;
 
+  const url = unwrapChromeNativePdfUrl(original);
   const title = inferPdfTitle(url, rawTitle);
 
   if (/^file:\/\//i.test(url)) {
     return {
       kind: 'file',
       fetchUrl: url,
-      originalUrl: url,
+      originalUrl: original,
       title,
       requiredOrigins: ['file:///*']
+    };
+  }
+
+  if (/^content:\/\//i.test(url) || /^chrome-native:\/\/pdf\b/i.test(url)) {
+    return {
+      kind: 'content',
+      fetchUrl: url,
+      originalUrl: original,
+      title,
+      requiredOrigins: []
     };
   }
 

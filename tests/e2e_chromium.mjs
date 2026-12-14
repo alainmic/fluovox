@@ -439,6 +439,16 @@ try {
   );
   assert.ok(restrictedText.includes('Whales travel thousands'), `CORS-restricted HTTP PDF did not auto-render: ${restrictedText}`);
 
+  // Also verify Android/GoogleBook chrome-native://pdf/link?url=... unwrapping & direct auto-load!
+  const nativePdfPage = await context.newPage();
+  monitor(nativePdfPage, 'reader-chrome-native');
+  const nativeUrl = `chrome-native://pdf/link?url=${encodeURIComponent(`${TEST_URL}restricted.pdf`)}`;
+  await nativePdfPage.goto(
+    `chrome-extension://${extId}/reader/reader.html?url=${encodeURIComponent(nativeUrl)}&title=${encodeURIComponent('restricted.pdf')}`,
+    { waitUntil: 'domcontentloaded' }
+  );
+  await nativePdfPage.waitForSelector('.pdf-page-slot[data-page="1"][data-rendered="1"]', { timeout: 10000 });
+
   const filePdfPage = await context.newPage();
   monitor(filePdfPage, 'reader-file-url');
   await filePdfPage.goto(

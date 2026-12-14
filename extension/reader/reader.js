@@ -1830,6 +1830,34 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
 
   hideUrlAccessCard();
 
+  // Case 0: Android / GoogleBook content:// URI (unwrapped from chrome-native://pdf/link?url=content://...)
+  if (target.kind === 'content') {
+    showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
+    try {
+      const data = await fetchPdfBytes(target.fetchUrl, false);
+      await loadPdfData({ data }, target.title);
+      return;
+    } catch {
+      showNotice(null);
+      showUrlAccessCard({
+        title: isEn()
+          ? `📄 Open "${target.title}" in Fluovox`
+          : `📄 Ouvrir « ${target.title} » dans Fluovox`,
+        body: isEn()
+          ? 'Android Chrome protects local content:// PDFs from direct extension reads. Pick the file below (it is usually right at the top of Downloads / Recent) to open it in Fluovox.'
+          : 'Chrome sur Android empêche les extensions de lire directement un fichier local « content:// ». Sélectionne-le ci-dessous (il se trouve tout en haut de Téléchargements / Récents) pour l’ouvrir dans Fluovox.',
+        buttons: [
+          {
+            label: isEn() ? '📄 Choose PDF file' : '📄 Choisir le fichier PDF',
+            primary: true,
+            onClick: () => el.pdfFileInput.click()
+          }
+        ]
+      });
+      return;
+    }
+  }
+
   // Case 1: Local file:// PDF currently open in Chrome
   if (target.kind === 'file') {
     let allowed = false;

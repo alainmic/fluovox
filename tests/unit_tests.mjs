@@ -29,7 +29,8 @@ import {
   extractGoogleDriveFileId,
   inferPdfTitle,
   isPdfTab,
-  resolvePdfOpenTarget
+  resolvePdfOpenTarget,
+  unwrapChromeNativePdfUrl
 } from '../extension/shared/pdf-url.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
@@ -892,11 +893,33 @@ test('isPdfTab & resolvePdfOpenTarget detect web, file://, and Google Drive PDFs
   assert.equal(fileTarget.title, 'Completement Chrono.pdf');
   assert.deepEqual(fileTarget.requiredOrigins, ['file:///*']);
 
-  // Google Drive PDF viewer
+  // Google Drive PDF viewer (both with and without ".pdf" in display title!)
   const driveUrl = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing';
   assert.equal(extractGoogleDriveFileId(driveUrl), '1AbCdEfGhIjKlMnOpQrStUv');
-  assert.equal(isPdfTab({ url: driveUrl, title: 'Completement Chronos.pdf - Google Drive' }, extId), true);
+  assert.equal(isPdfTab({ url: driveUrl, title: 'Completement Chronos - Google Drive' }, extId), true);
   assert.equal(isPdfTab({ url: 'https://drive.google.com/drive/my-drive', title: 'My Drive - Google Drive' }, extId), false);
+
+  // Android / GoogleBook Chrome native PDF viewer (`chrome-native://pdf/link?url=...`)
+  const nativeWeb = 'chrome-native://pdf/link?url=' + encodeURIComponent('https://cdn-contenu.quebec.ca/edu/Guide%202026.pdf');
+  assert.equal(isPdfTab({ url: nativeWeb, title: 'Guide 2026.pdf' }, extId), true);
+  assert.equal(unwrapChromeNativePdfUrl(nativeWeb), 'https://cdn-contenu.quebec.ca/edu/Guide%202026.pdf');
+  const nativeWebTarget = resolvePdfOpenTarget(nativeWeb, 'Guide 2026.pdf');
+  assert.equal(nativeWebTarget.kind, 'web');
+  assert.equal(nativeWebTarget.fetchUrl, 'https://cdn-contenu.quebec.ca/edu/Guide%202026.pdf');
+  assert.equal(nativeWebTarget.title, 'Guide 2026.pdf');
+
+  const nativeFile = 'chrome-native://pdf/link?url=' + encodeURIComponent('file:///storage/emulated/10/Download/Chrono.pdf');
+  assert.equal(isPdfTab({ url: nativeFile, title: 'Chrono.pdf' }, extId), true);
+  const nativeFileTarget = resolvePdfOpenTarget(nativeFile);
+  assert.equal(nativeFileTarget.kind, 'file');
+  assert.equal(nativeFileTarget.fetchUrl, 'file:///storage/emulated/10/Download/Chrono.pdf');
+  assert.equal(nativeFileTarget.title, 'Chrono.pdf');
+
+  const nativeContent = 'chrome-native://pdf/link?url=' + encodeURIComponent('content://media/external/downloads/42');
+  assert.equal(isPdfTab({ url: nativeContent, title: 'Devoir.pdf' }, extId), true);
+  const nativeContentTarget = resolvePdfOpenTarget(nativeContent, 'Devoir.pdf');
+  assert.equal(nativeContentTarget.kind, 'content');
+  assert.equal(nativeContentTarget.title, 'Devoir.pdf');
   const driveTarget = resolvePdfOpenTarget(driveUrl, 'Completement Chronos.pdf - Google Drive');
   assert.equal(driveTarget.kind, 'gdrive');
   assert.equal(driveTarget.title, 'Completement Chronos.pdf');
