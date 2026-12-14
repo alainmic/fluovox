@@ -978,18 +978,26 @@ test('extractSpatialBlocks & orderTextContentSpatially handle 90-deg rotated pag
   assert.ok(!dupOrdered.includes('l’l’espèce'), `Duplicate stacked text layer leaked: ${dupOrdered}`);
   assert.equal((dupOrdered.match(/premier mot/g) || []).length, 1);
 
-  // 5) Large numbered question badge ("1" 15pt) + 11pt multi-line instruction must NOT split line 1 from lines 2-3
+  // 5) Standalone circled/boxed question & section badges ("1", "A") must stay excluded from paragraph/heading text
   const tcNumbered = {
     items: [
       mk('1', 42.8, 106.1, 15, 4.8),
       mk('Montre que tu as bien compris la dynamique de l’enjeu en analysant l’exemple', 60.0, 109.5, 11, 388.8),
       mk('de la métropole du Caire. Pour ce faire, prends connaissance des documents,', 60.0, 123.0, 11, 386.1),
-      mk('puis réalise l’activité.', 60.0, 136.5, 11, 104.2)
+      mk('puis réalise l’activité.', 60.0, 136.5, 11, 104.2),
+      mk('A', 40.5, 166.1, 12, 6.0),
+      mk('La gestion informelle des déchets', 55.2, 166.7, 12, 177.7),
+      mk('au Caire (Égypte)', 55.2, 180.2, 12, 91.3)
     ]
   };
   const numBlocks = extractSpatialBlocks(tcNumbered, W, H);
-  assert.equal(numBlocks.length, 1, `Numbered 3-line instruction should be 1 block, got ${numBlocks.length}`);
-  assert.ok(numBlocks[0].text.includes('Montre que tu as bien compris') && numBlocks[0].text.includes('puis réalise l’activité.'));
+  const paraBlk = numBlocks.find((b) => b.text.includes('Montre que tu as bien compris'));
+  const docABlk = numBlocks.find((b) => b.text.includes('La gestion informelle'));
+  assert.ok(paraBlk, 'Expected unified 3-line instruction block');
+  assert.ok(paraBlk.text.startsWith('Montre que tu as bien compris'), `Badge "1" should be excluded, got: ${paraBlk.text}`);
+  assert.ok(paraBlk.text.endsWith('puis réalise l’activité.'), `All 3 lines should stay unified, got: ${paraBlk.text}`);
+  assert.ok(docABlk, 'Expected unified 2-line document heading block');
+  assert.equal(docABlk.text, 'La gestion informelle des déchets au Caire (Égypte)');
 
   // 6) Right-aligned multi-line caption must keep its short last line attached
   const tcRightAligned = {

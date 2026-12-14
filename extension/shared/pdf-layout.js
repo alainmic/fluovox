@@ -171,6 +171,14 @@ function buildLineSegments(boxes) {
         // Never glue tiny margin/gutter line numbers (e.g., 6pt "5, 10, 25" in reading passages) onto prose lines
         const isTinyLineNum = box.fontH <= avgH * 0.72 && /^\d{1,3}$/.test(box.str.trim()) && gap >= 4;
         if (isTinyLineNum) continue;
+        // Keep standalone circled/boxed section & question badges (e.g. [1]  Montre..., [A]  La gestion...)
+        // separate from the paragraph/heading text so clicking or reading a paragraph starts cleanly at the text
+        const isLeadingBadge =
+          row.items.length === 1 &&
+          /^(\d{1,2}|[A-Z])$/.test(row.items[0].str.trim()) &&
+          row.avgH >= 8 &&
+          gap >= Math.max(6.5, box.fontH * 0.62);
+        if (isLeadingBadge) continue;
         // Avoid gluing a tiny caption onto a big display heading across a noticeable gap
         const sizeRatio = Math.max(avgH, box.fontH) / Math.max(1, minH);
         if (sizeRatio > 1.75 && gap > minH * 0.6) continue;
