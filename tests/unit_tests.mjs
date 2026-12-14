@@ -867,7 +867,100 @@ test('extractSpatialBlocks keeps 2-column articles with center-gutter line numbe
   const rightBlk = blocks.find((b) => b.text.includes('counterparts'));
   assert.ok(leftBlk && rightBlk && leftBlk.id !== rightBlk.id);
   assert.ok(!leftBlk.text.includes('counterparts'), 'Left column must not merge with right column');
-  assert.ok(leftBlk.text.includes('players practise'), 'Left column must stay contiguous across gutter line number');
+  assert.equal(leftBlk.text.includes('players practise'), true);
+});
+
+test('extractSpatialBlocks & orderTextContentSpatially handle 90-deg rotated pages, nested callouts inside concave blocks, wide table titles, and stacked duplicate layers', () => {
+  // 1) 90-degree rotated landscape page (like Satellite Aide-mémoire Outils pages 48-55)
+  const vpW = 783;
+  const vpH = 648;
+  const vpTransform90 = [0, 1, 1, 0, 0, 0];
+  // In raw PDF space on a rotate=90 page, horizontal text has transform [0, h, -h, 0, vpY, vpX]
+  const tcRot90 = {
+    items: [
+      { str: 'La lentille de l’', transform: [0, 5.4, -5.4, 0, 376.8, 440.8], width: 34.8, height: 5.4 },
+      { str: 'oculaire', transform: [0, 5.4, -5.4, 0, 376.8, 475.6], width: 20.6, height: 5.4 },
+      { str: '(où tu places ton œil) permet un premier grossissement.', transform: [0, 5.4, -5.4, 0, 376.8, 497.3], width: 135.6, height: 5.4 },
+      { str: 'Ce grossissement est habituellement de 10×.', transform: [0, 5.4, -5.4, 0, 384.1, 440.8], width: 112.0, height: 5.4 }
+    ]
+  };
+  const rotBlocks = extractSpatialBlocks(tcRot90, vpW, vpH, vpTransform90);
+  assert.equal(rotBlocks.length, 1, `Rotated 90deg paragraph should form 1 clean block, got ${rotBlocks.length}`);
+  assert.ok(rotBlocks[0].text.includes('La lentille de l’oculaire') && rotBlocks[0].text.includes('habituellement de 10×'));
+  assert.ok(rotBlocks[0].bbox.x >= 435 && rotBlocks[0].bbox.y >= 365 && rotBlocks[0].bbox.w > 150);
+  const rotHit = findBlockAtPoint(rotBlocks, 480, 376);
+  assert.equal(rotHit?.id, rotBlocks[0].id);
+  const rotOrdered = orderTextContentSpatially(tcRot90, vpW, vpH, vpTransform90).items.map((i) => i.str);
+  assert.deepEqual(rotOrdered, [
+    'La lentille de l’',
+    'oculaire',
+    '(où tu places ton œil) permet un premier grossissement.',
+    'Ce grossissement est habituellement de 10×.'
+  ]);
+
+  // 2) Nested tilted photo caption tucked inside a concave bullet list's outer bounding box
+  const W = 648;
+  const H = 783;
+  const mk = (str, x, topY, h = 10, w = null) => ({
+    str,
+    transform: [h, 0, 0, h, x, H - topY - h * 0.88],
+    width: w ?? Math.max(8, str.length * h * 0.45),
+    height: h
+  });
+  const tcConcave = {
+    items: [
+      mk('Chez les animaux, elles permettent :', 84, 240, 10, 175),
+      mk('• de se nourrir ;', 84, 255, 10, 80),
+      mk('• de se déplacer ;', 84, 270, 10, 85),
+      mk('• de se défendre ;', 84, 285, 10, 88),
+      mk('• d’effrayer les prédateurs.', 84, 300, 10, 120),
+      // Wide line below the concave cutout extends the bullet block's outer bbox right over x=350!
+      mk('Le mimétisme et le camouflage sont des exemples d’adaptations physiques qui', 84, 315, 10, 372),
+      // Tilted caption sitting INSIDE x=84..456, y=240..326 concave cutout!
+      { str: 'Un cactus et ses épines', transform: [8.9, 1.4, -1.4, 8.9, 350.1, H - 285 - 8.9 * 0.88], width: 96.5, height: 8.9 }
+    ]
+  };
+  const concaveBlocks = extractSpatialBlocks(tcConcave, W, H);
+  assert.equal(concaveBlocks.length, 2, 'Tilted caption inside concave cutout must stay a separate block');
+  const cactusHit = findBlockAtPoint(concaveBlocks, 390, 285);
+  assert.ok(cactusHit?.text.includes('cactus'), 'findBlockAtPoint must hit nested caption instead of surrounding concave block');
+  const concaveOrdered = orderTextContentSpatially(tcConcave, W, H).items.map((i) => i.str);
+  const idxBulletsStart = concaveOrdered.findIndex((s) => s.includes('Chez les animaux'));
+  const idxBulletsEnd = concaveOrdered.findIndex((s) => s.includes('mimétisme'));
+  const bulletSlice = concaveOrdered.slice(idxBulletsStart, idxBulletsEnd + 1).join(' ');
+  assert.ok(!/cactus/i.test(bulletSlice), `Nested cactus caption leaked into bullet list: ${bulletSlice}`);
+
+  // 3) Wide table title above 2-column table must NOT merge into Column 1 cells
+  const tcTable = {
+    items: [
+      mk('Les constituants cellulaires et leurs principales fonctions', 84, 326, 9.5, 246.5),
+      mk('Constituant cellulaire*', 93.7, 346, 9.5, 99.6),
+      mk('Membrane cellulaire', 90.3, 365, 9.5, 89.1),
+      mk('Description et principales fonctions', 328.1, 346, 9.5, 158.3),
+      mk('• Enveloppe qui délimite la cellule.', 209, 365, 9.5, 190)
+    ]
+  };
+  const tblOrdered = orderTextContentSpatially(tcTable, W, H).items.map((i) => i.str);
+  assert.equal(tblOrdered[0], 'Les constituants cellulaires et leurs principales fonctions');
+  assert.ok(tblOrdered.indexOf('Membrane cellulaire') < tblOrdered.indexOf('Description et principales fonctions'));
+
+  // 4) Stacked duplicate PDF layers (split bold runs sitting directly on top of a full run at same y)
+  const tcDup = {
+    items: [
+      mk('Le premier mot', 214.9, 502.3, 9.5, 67.5),
+      mk(', qui prend une', 282.4, 502.3, 9.5, 63.7),
+      mk('l’espèce. Le second mot commence', 399.8, 526.3, 9.5, 151.1),
+      // Duplicate stacked runs at exact same coordinates
+      mk('Le', 215.1, 502.3, 9.5, 9.9),
+      mk('premier mot', 227.2, 502.3, 9.5, 55.0),
+      mk('l’', 398.9, 526.3, 9.5, 5.1),
+      mk('espèce', 403.9, 526.3, 9.5, 31.4),
+      mk('. Le second mot commence', 435.4, 526.3, 9.5, 116.3)
+    ]
+  };
+  const dupOrdered = orderTextContentSpatially(tcDup, W, H).items.map((i) => i.str).join('');
+  assert.ok(!dupOrdered.includes('l’l’espèce'), `Duplicate stacked text layer leaked: ${dupOrdered}`);
+  assert.equal((dupOrdered.match(/premier mot/g) || []).length, 1);
 });
 
 // =========================================================================

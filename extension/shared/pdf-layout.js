@@ -9,62 +9,109 @@
 import { tokenizeWords } from './text-cleaner.js';
 
 /**
+ * Multiply two 6-element PDF affine transform matrices (equivalent to pdfjsLib.Util.transform).
+ */
+function multiplyTransform(m1, m2) {
+  return [
+    m1[0] * m2[0] + m1[2] * m2[1],
+    m1[1] * m2[0] + m1[3] * m2[1],
+    m1[0] * m2[2] + m1[2] * m2[3],
+    m1[1] * m2[2] + m1[3] * m2[3],
+    m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+    m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+  ];
+}
+
+/**
+ * Project a raw PDF.js textContent item into top-down unscaled viewport coordinates.
+ * Handles page rotation (0, 90, 180, 270 deg), non-zero viewBox origins, and 90-deg rotated text runs.
+ */
+function projectItemToViewport(item, pageHeight, viewportTransform = null) {
+  const raw = typeof item?.str === 'string' ? item.str : '';
+  const vpT = Array.isArray(viewportTransform) && viewportTransform.length === 6
+    ? viewportTransform
+    : [1, 0, 0, -1, 0, pageHeight];
+  const itemT = Array.isArray(item?.transform) && item.transform.length === 6
+    ? item.transform
+    : [12, 0, 0, 12, 0, 0];
+
+  const tx = multiplyTransform(vpT, itemT);
+  // In viewport space (Y increases downward):
+  // - Normal horizontal text has |tx[0]| >= |tx[1]| (baseline advances along +X)
+  // - 90-degree vertical text (e.g. arXiv margin stamp) has |tx[1]| > |tx[0]| * 1.5
+  const isVertical = Math.abs(tx[1]) > Math.abs(tx[0]) * 1.5;
+  const fontH = Math.max(
+    4,
+    (isVertical ? Math.hypot(tx[0], tx[1]) : Math.hypot(tx[2], tx[3])) || Math.abs(item?.height) || 12
+  );
+  const vx = Number(tx[4]) || 0;
+  const vy = Number(tx[5]) || 0;
+  const advLen = Math.max(1, Number(item?.width) || raw.length * fontH * 0.48);
+
+  let x, y, w, h;
+  if (isVertical) {
+    w = fontH * 1.15;
+    h = advLen;
+    // tx[1] < 0 means text advances upward in viewport space; tx[1] > 0 means downward
+    x = Math.max(0, tx[1] < 0 ? vx - fontH * 0.88 : vx);
+    y = Math.max(0, tx[1] < 0 ? vy - advLen : vy);
+  } else {
+    w = advLen;
+    h = fontH * 1.15;
+    x = Math.max(0, tx[0] < 0 ? vx - advLen : vx);
+    // Baseline vy sits near the bottom of glyphs (~12% descender below baseline)
+    y = Math.max(0, vy - fontH * 0.88);
+  }
+  return { x, y, w, h, right: x + w, bottom: y + h, fontH, isVertical };
+}
+
+/**
  * Convert raw PDF.js textContent items into top-down PDF-point boxes.
- * Coordinate system: origin at top-left of page, units = unscaled PDF points (scale = 1).
+ * Coordinate system: origin at top-left of rendered viewport, units = unscaled PDF points (scale = 1).
  *
  * @param {object} textContent - Output of `page.getTextContent()`
- * @param {number} pageWidth - Unscaled page width in PDF points
- * @param {number} pageHeight - Unscaled page height in PDF points
+ * @param {number} pageWidth - Unscaled viewport width in PDF points
+ * @param {number} pageHeight - Unscaled viewport height in PDF points
+ * @param {number[] | null} [viewportTransform] - Optional 6-element `viewport.transform` for rotated pages
  */
-export function extractTextBoxes(textContent, pageWidth, pageHeight) {
+export function extractTextBoxes(textContent, pageWidth, pageHeight, viewportTransform = null) {
   const items = textContent?.items || [];
   const boxes = [];
 
-  for (const item of items) {
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const item = items[itemIdx];
     const raw = typeof item?.str === 'string' ? item.str : '';
     if (!raw.trim()) continue;
-    const t = item.transform || [12, 0, 0, 12, 0, 0];
-    const isVertical = Math.abs(t[1]) > Math.abs(t[0]) * 1.5;
-    const fontH = Math.max(
-      4,
-      (isVertical ? Math.hypot(t[0], t[1]) : Math.hypot(t[2], t[3])) || Math.abs(item.height) || 12
-    );
-    const rawX = Number(t[4]) || 0;
-    const baselineY = Number(t[5]) || 0;
-    const advLen = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
-    let x, y, w, h;
-    if (isVertical) {
-      // 90-degree rotated text (e.g., arXiv left-margin stamp or vertical chart Y-axis label)
-      w = fontH * 1.15;
-      h = advLen;
-      x = Math.max(0, t[1] > 0 ? rawX - fontH * 0.88 : rawX);
-      y = Math.max(0, t[1] > 0 ? pageHeight - baselineY - advLen : pageHeight - baselineY);
-    } else {
-      w = advLen;
-      h = fontH * 1.15;
-      x = rawX;
-      // Baseline is near the bottom of glyphs (~18% ascender/descender offset)
-      y = Math.max(0, pageHeight - baselineY - fontH * 0.88);
-    }
+    const { x, y, w, h, right, bottom, fontH } = projectItemToViewport(item, pageHeight, viewportTransform);
 
     // Skip far out-of-bounds artifacts
-    if (x > pageWidth + 40 || x + w < -40 || y > pageHeight + 40 || y + h < -40) continue;
+    if (x > pageWidth + 40 || right < -40 || y > pageHeight + 40 || bottom < -40) continue;
 
-    // Deduplicate identical faux-bold / drop-shadow PDF text layers stacked within 3pt
-    const normStr = raw.trim();
-    const isDuplicateShadow = boxes.some(
-      (b) => b.str.trim() === normStr && Math.abs(b.x - x) <= 3 && Math.abs(b.y - y) <= 3
-    );
+    // Deduplicate faux-bold / drop-shadow / double-exported PDF text layers stacked at the same (x, y)
+    // (including split runs like "Le" + "premier mot" stacked directly over "Le premier mot")
+    const normStr = raw.replace(/\s+/g, ' ').trim().toLowerCase();
+    const isDuplicateShadow = boxes.some((b) => {
+      if (Math.abs(b.y - y) > 3) return false;
+      const bNorm = b.str.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (bNorm === normStr && Math.abs(b.x - x) <= 3) return true;
+      const overlapX = Math.min(b.right, right) - Math.max(b.x, x);
+      const minW = Math.min(b.w, w);
+      if (minW >= 3 && overlapX >= minW * 0.7) {
+        return bNorm.includes(normStr) || normStr.includes(bNorm);
+      }
+      return false;
+    });
     if (isDuplicateShadow) continue;
 
     boxes.push({
       str: raw,
+      itemIdx,
       x,
       y,
       w,
       h,
-      right: x + w,
-      bottom: y + h,
+      right,
+      bottom,
       fontH
     });
   }
@@ -290,16 +337,17 @@ function orderBlocksByLayout(blocks, depth = 0) {
  * @param {object} textContent - Output of `page.getTextContent()`
  * @param {number} pageWidth
  * @param {number} pageHeight
+ * @param {number[] | null} [viewportTransform] - Optional 6-element `viewport.transform` for rotated pages
  * @returns {Array<{
  *   id: number,
  *   text: string,
  *   bbox: { x: number, y: number, w: number, h: number },
- *   lines: Array<{ x: number, y: number, w: number, h: number, text: string }>,
+ *   lines: Array<{ x: number, y: number, w: number, h: number, text: string, itemIndices: number[] }>,
  *   wordBoxes: Array<{ text: string, x: number, y: number, w: number, h: number, lineY: number, lineH: number }>
  * }>}
  */
-export function extractSpatialBlocks(textContent, pageWidth, pageHeight) {
-  const boxes = extractTextBoxes(textContent, pageWidth, pageHeight);
+export function extractSpatialBlocks(textContent, pageWidth, pageHeight, viewportTransform = null) {
+  const boxes = extractTextBoxes(textContent, pageWidth, pageHeight, viewportTransform);
   const lines = buildLineSegments(boxes);
   if (!lines.length) return [];
 
@@ -326,6 +374,10 @@ export function extractSpatialBlocks(textContent, pageWidth, pageHeight) {
       // Don't merge headings with body text when font size changes noticeably
       const sizeRatio = Math.max(blk.avgH, line.avgH) / Math.max(1, Math.min(blk.avgH, line.avgH));
       if (sizeRatio > 1.18) continue;
+
+      // Prevent a wide table title / section banner from merging vertically into a narrow
+      // column-1 table cell across a cell-border gap (which would block column XY-Cut!)
+      if (blk.w > 180 && line.w < blk.w * 0.52 && vGap > avgH * 0.55) continue;
 
       // Don't merge across an indented/shifted separate box
       const leftDiff = Math.abs(line.x - blk.x);
@@ -414,7 +466,14 @@ export function extractSpatialBlocks(textContent, pageWidth, pageHeight) {
       id: idx,
       text: joinedLines.join(' ').replace(/\s{2,}/g, ' ').trim(),
       bbox: { x: blk.x, y: blk.y, w: blk.w, h: blk.h },
-      lines: blk.lines.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, text: l.text })),
+      lines: blk.lines.map((l) => ({
+        x: l.x,
+        y: l.y,
+        w: l.w,
+        h: l.h,
+        text: l.text,
+        itemIndices: l.items.map((it) => it.itemIdx)
+      })),
       wordBoxes
     };
   });
@@ -505,100 +564,187 @@ export function mapSentencesToWordBoxes(sentences, wordBoxes) {
 
 /**
  * Find the spatial block containing a PDF-point coordinate `(pdfX, pdfY)` (with a small hit padding).
+ * Checks exact individual lines first so a speech bubble or tilted caption tucked inside a
+ * concave paragraph's outer bounding box is accurately targeted instead of the surrounding block.
  */
 export function findBlockAtPoint(blocks, pdfX, pdfY, pad = 6) {
   if (!blocks || !blocks.length) return null;
   for (const blk of blocks) {
-    const b = blk.bbox;
-    if (pdfX >= b.x - pad && pdfX <= b.x + b.w + pad && pdfY >= b.y - pad && pdfY <= b.y + b.h + pad) {
-      return blk;
+    for (const ln of blk.lines || []) {
+      if (
+        pdfX >= ln.x - pad &&
+        pdfX <= ln.x + ln.w + pad &&
+        pdfY >= ln.y - pad &&
+        pdfY <= ln.y + ln.h + pad
+      ) {
+        return blk;
+      }
     }
   }
-  return null;
+  let best = null;
+  let bestArea = Infinity;
+  for (const blk of blocks) {
+    const b = blk.bbox;
+    if (pdfX >= b.x - pad && pdfX <= b.x + b.w + pad && pdfY >= b.y - pad && pdfY <= b.y + b.h + pad) {
+      const area = Math.max(1, b.w * b.h);
+      if (area < bestArea) {
+        bestArea = area;
+        best = blk;
+      }
+    }
+  }
+  return best;
 }
 
 /**
  * Reorder raw PDF.js `textContent.items` into spatial block reading order so browser
  * drag-selection inside PDF.js's TextLayer flows naturally within each column/callout box
- * instead of jumping to footers or adjacent columns (raw PDF content stream order).
+ * instead of jumping to footers, adjacent columns, or nested captions.
+ *
+ * Uses exact `itemIdx -> (blockIdx, lineIdx)` membership from `extractSpatialBlocks()` so
+ * callouts and captions sitting inside concave cutouts of surrounding paragraphs are NEVER
+ * stolen into the outer block, and supports rotated pages (`viewportTransform`).
  */
-export function orderTextContentSpatially(textContent, pageWidth, pageHeight) {
+export function orderTextContentSpatially(textContent, pageWidth, pageHeight, viewportTransform = null) {
   const items = textContent?.items || [];
   if (!items.length) return textContent;
 
-  const blocks = extractSpatialBlocks(textContent, pageWidth, pageHeight);
+  const blocks = extractSpatialBlocks(textContent, pageWidth, pageHeight, viewportTransform);
   if (!blocks.length) return textContent;
 
-  const blockEntries = blocks.map((b, idx) => ({ idx, bbox: b.bbox, items: [] }));
-  const unassigned = [];
+  // Build exact 1-to-1 lookup from raw textContent item index -> (blockIdx, lineIdx)
+  const itemIdxToLoc = new Map();
+  const blockLineBuckets = blocks.map((blk) =>
+    blk.lines.map((ln) => ({ line: ln, items: [] }))
+  );
 
-  for (const item of items) {
-    const raw = typeof item?.str === 'string' ? item.str : '';
-    if (!raw) continue;
-    const t = item.transform || [12, 0, 0, 12, 0, 0];
-    const isVertical = Math.abs(t[1]) > Math.abs(t[0]) * 1.5;
-    const fontH = Math.max(
-      4,
-      (isVertical ? Math.hypot(t[0], t[1]) : Math.hypot(t[2], t[3])) || Math.abs(item.height) || 12
-    );
-    const rawX = Number(t[4]) || 0;
-    const baselineY = Number(t[5]) || 0;
-    const advLen = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
-    const x = isVertical ? Math.max(0, t[1] > 0 ? rawX - fontH * 0.88 : rawX) : rawX;
-    const w = isVertical ? fontH * 1.15 : advLen;
-    const h = isVertical ? advLen : fontH * 1.15;
-    const y = isVertical
-      ? Math.max(0, t[1] > 0 ? pageHeight - baselineY - advLen : pageHeight - baselineY)
-      : Math.max(0, pageHeight - baselineY - fontH * 0.88);
-    const cx = x + w / 2;
-    const cy = y + h * 0.5;
-
-    let bestBlock = null;
-    let bestDist = Infinity;
-    for (const be of blockEntries) {
-      const b = be.bbox;
-      const dx = cx < b.x ? b.x - cx : cx > b.x + b.w ? cx - (b.x + b.w) : 0;
-      const dy = cy < b.y ? b.y - cy : cy > b.y + b.h ? cy - (b.y + b.h) : 0;
-      const dist = dx + dy * 2;
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestBlock = be;
+  for (let bi = 0; bi < blocks.length; bi++) {
+    const lines = blocks[bi].lines || [];
+    for (let li = 0; li < lines.length; li++) {
+      for (const itemIdx of lines[li].itemIndices || []) {
+        itemIdxToLoc.set(itemIdx, { bi, li });
       }
     }
+  }
 
-    const wrapped = { item, x, y, fontH };
-    if (bestBlock && bestDist <= 18) {
-      bestBlock.items.push(wrapped);
+  const unassigned = [];
+
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const item = items[itemIdx];
+    const raw = typeof item?.str === 'string' ? item.str : '';
+    if (!raw) continue;
+
+    const proj = projectItemToViewport(item, pageHeight, viewportTransform);
+    const wrapped = { item, x: proj.x, y: proj.y, w: proj.w, fontH: proj.fontH };
+
+    const exactLoc = itemIdxToLoc.get(itemIdx);
+    if (exactLoc) {
+      blockLineBuckets[exactLoc.bi][exactLoc.li].items.push(wrapped);
+      continue;
+    }
+
+    // Whitespace-only spacer items (e.g. " " between words): attach to an adjacent mapped item's
+    // exact visual line so spaces stay inside their true block and never bridge across cutouts.
+    if (!raw.trim()) {
+      const neighborLoc = itemIdxToLoc.get(itemIdx - 1) || itemIdxToLoc.get(itemIdx + 1);
+      if (neighborLoc) {
+        const bucket = blockLineBuckets[neighborLoc.bi][neighborLoc.li];
+        const ln = bucket.line;
+        if (
+          Math.abs(proj.y - ln.y) <= Math.max(4.5, proj.fontH * 0.7) &&
+          proj.x >= ln.x - 12 &&
+          proj.x <= ln.x + ln.w + 20
+        ) {
+          bucket.items.push(wrapped);
+        }
+      }
+      continue;
+    }
+
+    // Skip far out-of-bounds artifacts
+    if (proj.x > pageWidth + 40 || proj.right < -40 || proj.y > pageHeight + 40 || proj.bottom < -40) {
+      continue;
+    }
+
+    // Remaining non-empty unmapped items are either duplicate faux-bold/stacked layers (skip so selection
+    // never duplicates words like "l’l’espèce") or edge items matched against closest exact line.
+    const normStr = raw.replace(/\s+/g, ' ').trim().toLowerCase();
+    let isShadowDup = false;
+    let bestBucket = null;
+    let bestDist = Infinity;
+
+    const cx = proj.x + proj.w / 2;
+    const cy = proj.y + proj.h * 0.5;
+    for (let bi = 0; bi < blockLineBuckets.length; bi++) {
+      for (const bucket of blockLineBuckets[bi]) {
+        const ln = bucket.line;
+        const dx = cx < ln.x ? ln.x - cx : cx > ln.x + ln.w ? cx - (ln.x + ln.w) : 0;
+        const dy = cy < ln.y ? ln.y - cy : cy > ln.y + ln.h ? cy - (ln.y + ln.h) : 0;
+        const dist = dx + dy * 2;
+        if (dist <= 6) {
+          for (const existing of bucket.items) {
+            if (Math.abs(existing.y - proj.y) > 3) continue;
+            const eNorm = existing.item.str.replace(/\s+/g, ' ').trim().toLowerCase();
+            if (eNorm === normStr && Math.abs(existing.x - proj.x) <= 3) {
+              isShadowDup = true;
+              break;
+            }
+            const eRight = existing.x + (existing.w || 0);
+            const overlapX = Math.min(eRight, proj.right) - Math.max(existing.x, proj.x);
+            const minW = Math.min(existing.w || 0, proj.w);
+            if (minW >= 3 && overlapX >= minW * 0.7 && (eNorm.includes(normStr) || normStr.includes(eNorm))) {
+              isShadowDup = true;
+              break;
+            }
+          }
+          if (isShadowDup) break;
+        }
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestBucket = bucket;
+        }
+      }
+      if (isShadowDup) break;
+    }
+
+    if (isShadowDup) continue;
+    if (bestBucket && bestDist <= 14) {
+      bestBucket.items.push(wrapped);
     } else {
       unassigned.push(wrapped);
     }
   }
 
-  const sortItems = (arr) =>
-    arr.sort((a, b) => {
+  const ordered = [];
+  for (const lines of blockLineBuckets) {
+    for (const bucket of lines) {
+      if (!bucket.items.length) continue;
+      bucket.items.sort((a, b) => a.x - b.x);
+      for (let i = 0; i < bucket.items.length; i++) {
+        const isLineEnd = i === bucket.items.length - 1;
+        // Preserve clean line breaks (<br>) in PDF.js TextLayer so multi-line copy/selection
+        // never glues the last word of line N directly onto the first word of line N+1!
+        ordered.push(
+          isLineEnd ? { ...bucket.items[i].item, hasEOL: true } : { ...bucket.items[i].item, hasEOL: false }
+        );
+      }
+    }
+  }
+
+  if (unassigned.length) {
+    unassigned.sort((a, b) => {
       const yTol = Math.max(3.5, Math.min(a.fontH, b.fontH) * 0.45);
       if (Math.abs(a.y - b.y) > yTol) return a.y - b.y;
       return a.x - b.x;
     });
-
-  const ordered = [];
-  const pushSortedWithEol = (arr) => {
-    sortItems(arr);
-    for (let i = 0; i < arr.length; i++) {
-      const cur = arr[i];
-      const next = arr[i + 1];
+    for (let i = 0; i < unassigned.length; i++) {
+      const cur = unassigned[i];
+      const next = unassigned[i + 1];
       const isLineEnd =
         !next || Math.abs(next.y - cur.y) > Math.max(3.5, Math.min(cur.fontH, next.fontH) * 0.45);
-      // Preserve clean line breaks (<br>) in PDF.js TextLayer so multi-line copy/selection
-      // never glues the last word of line N directly onto the first word of line N+1!
       ordered.push(isLineEnd ? { ...cur.item, hasEOL: true } : { ...cur.item, hasEOL: false });
     }
-  };
-
-  for (const be of blockEntries) {
-    if (be.items.length) pushSortedWithEol(be.items);
   }
-  if (unassigned.length) pushSortedWithEol(unassigned);
 
   return { ...textContent, items: ordered };
 }
@@ -606,8 +752,14 @@ export function orderTextContentSpatially(textContent, pageWidth, pageHeight) {
 /**
  * Extract standalone printed page number from the top/bottom margins of a PDF page's textContent.
  */
-export function extractMarginPageNumber(textContent, pageWidth, pageHeight, maxPageNum = 2000) {
-  const boxes = extractTextBoxes(textContent, pageWidth, pageHeight);
+export function extractMarginPageNumber(
+  textContent,
+  pageWidth,
+  pageHeight,
+  maxPageNum = 2000,
+  viewportTransform = null
+) {
+  const boxes = extractTextBoxes(textContent, pageWidth, pageHeight, viewportTransform);
   const candidates = [];
   for (const b of boxes) {
     const trimmed = b.str.trim();
@@ -742,7 +894,7 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
 
   for (const pg of earlyPages || []) {
     // Ignore tiny decorative preview graphics (< 6.5pt) such as mini page thumbnails in "Organisation du cahier"
-    const boxes = extractTextBoxes(pg.textContent, pg.width, pg.height).filter((b) => b.fontH >= 6.5);
+    const boxes = extractTextBoxes(pg.textContent, pg.width, pg.height, pg.transform || null).filter((b) => b.fontH >= 6.5);
     const fullText = boxes.map((b) => b.str).join(' ');
     const fullLower = fullText.toLowerCase();
 

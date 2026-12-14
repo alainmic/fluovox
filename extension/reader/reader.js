@@ -451,9 +451,15 @@ async function ensurePageMetadata(pageNum) {
   const page = await pdfDoc.getPage(pageNum);
   const vp = page.getViewport({ scale: 1 });
   const tc = await page.getTextContent();
-  const blocks = extractSpatialBlocks(tc, vp.width, vp.height);
+  const blocks = extractSpatialBlocks(tc, vp.width, vp.height, vp.transform);
   const lowerText = blocks.map((b) => b.text).join(' ').toLowerCase();
-  const meta = { blocks, lowerText, dims: { width: vp.width, height: vp.height }, textContent: tc };
+  const meta = {
+    blocks,
+    lowerText,
+    dims: { width: vp.width, height: vp.height },
+    transform: vp.transform,
+    textContent: tc
+  };
   pageMetaCache.set(pageNum, meta);
   return meta;
 }
@@ -535,7 +541,12 @@ async function renderPdfPage(pageNum) {
     const meta = await ensurePageMetadata(pageNum);
     const tcForLayer = meta.textContent || (await page.getTextContent());
     delete meta.textContent;
-    const orderedTc = orderTextContentSpatially(tcForLayer, unscaled.width, unscaled.height);
+    const orderedTc = orderTextContentSpatially(
+      tcForLayer,
+      unscaled.width,
+      unscaled.height,
+      unscaled.transform
+    );
 
     wirePageInteractions(pageNum, entry);
     const tl = new pdfjsLib.TextLayer({
@@ -869,7 +880,13 @@ async function buildOutlineTree() {
       const page = await pdfDoc.getPage(p);
       const vp = page.getViewport({ scale: 1 });
       const tc = await page.getTextContent();
-      earlyPages.push({ pageNum: p, textContent: tc, width: vp.width, height: vp.height });
+      earlyPages.push({
+        pageNum: p,
+        textContent: tc,
+        width: vp.width,
+        height: vp.height,
+        transform: vp.transform
+      });
     }
 
     const { entries, tocPages } = parsePrintedToc(earlyPages, pdfNumPages);
@@ -885,7 +902,10 @@ async function buildOutlineTree() {
         const page = await pdfDoc.getPage(p);
         const vp = page.getViewport({ scale: 1 });
         const tc = await page.getTextContent();
-        samples.push({ pdfPage: p, printedPage: extractMarginPageNumber(tc, vp.width, vp.height, pdfNumPages) });
+        samples.push({
+          pdfPage: p,
+          printedPage: extractMarginPageNumber(tc, vp.width, vp.height, pdfNumPages, vp.transform)
+        });
       }
       printedPageOffset = computePrintedPageOffset(samples);
 
