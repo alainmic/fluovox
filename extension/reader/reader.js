@@ -2061,6 +2061,8 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
   hideUrlAccessCard();
 
   // Case 0: Android / GoogleBook content:// URI (unwrapped from chrome-native://pdf/link?url=content://...)
+  // Note: Chromium's Fetch API never supports the `content:` scheme, so skip fetch() entirely
+  // to avoid logging a spurious Fetch API error in chrome://extensions.
   if (target.kind === 'content') {
     // If this workbook was already opened once before, auto-open it instantly from the local offline library!
     const cachedBook = await findWorkbookByName(target.title);
@@ -2069,31 +2071,23 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
       return;
     }
 
-    showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
-    try {
-      const data = await fetchPdfBytes(target.fetchUrl, false);
-      const blob = new Blob([data], { type: 'application/pdf' });
-      await loadPdfData({ data }, target.title, { blobForLibrary: blob });
-      return;
-    } catch {
-      showNotice(null);
-      showUrlAccessCard({
-        title: isEn()
-          ? `📄 Open "${target.title}" in Fluovox`
-          : `📄 Ouvrir « ${target.title} » dans Fluovox`,
-        body: isEn()
-          ? 'Android Chrome prevents extensions from reading local content:// downloads directly. Pick the file once below — Fluovox will save it locally in "Recent Workbooks" so next time it opens in 1 click from the popup!'
-          : 'Chrome sur Android empêche les extensions de lire directement un téléchargement local « content:// ». Choisis le fichier une seule fois ci-dessous : Fluovox le mémorisera localement dans « Mes cahiers récents » pour l’ouvrir en 1 clic la prochaine fois !',
-        buttons: [
-          {
-            label: isEn() ? '📄 Choose PDF file (saved for 1-click next time)' : '📄 Choisir le PDF (mémorisé pour 1 clic ensuite)',
-            primary: true,
-            onClick: () => el.pdfFileInput.click()
-          }
-        ]
-      });
-      return;
-    }
+    showNotice(null);
+    showUrlAccessCard({
+      title: isEn()
+        ? `📄 Open "${target.title}" in Fluovox`
+        : `📄 Ouvrir « ${target.title} » dans Fluovox`,
+      body: isEn()
+        ? 'Android Chrome prevents extensions from reading local content:// downloads directly. Pick the file once below — Fluovox will save it locally in "Recent Workbooks" so next time it opens in 1 click from the popup!'
+        : 'Chrome sur Android empêche les extensions de lire directement un téléchargement local « content:// ». Choisis le fichier une seule fois ci-dessous : Fluovox le mémorisera localement dans « Mes cahiers récents » pour l’ouvrir en 1 clic la prochaine fois !',
+      buttons: [
+        {
+          label: isEn() ? '📄 Choose PDF file (saved for 1-click next time)' : '📄 Choisir le PDF (mémorisé pour 1 clic ensuite)',
+          primary: true,
+          onClick: () => el.pdfFileInput.click()
+        }
+      ]
+    });
+    return;
   }
 
   // Case 1: Local file:// PDF currently open in Chrome
