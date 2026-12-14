@@ -24,13 +24,28 @@ export function extractTextBoxes(textContent, pageWidth, pageHeight) {
     const raw = typeof item?.str === 'string' ? item.str : '';
     if (!raw.trim()) continue;
     const t = item.transform || [12, 0, 0, 12, 0, 0];
-    const fontH = Math.max(4, Math.hypot(t[2], t[3]) || Math.abs(item.height) || 12);
-    const x = Number(t[4]) || 0;
+    const isVertical = Math.abs(t[1]) > Math.abs(t[0]) * 1.5;
+    const fontH = Math.max(
+      4,
+      (isVertical ? Math.hypot(t[0], t[1]) : Math.hypot(t[2], t[3])) || Math.abs(item.height) || 12
+    );
+    const rawX = Number(t[4]) || 0;
     const baselineY = Number(t[5]) || 0;
-    const w = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
-    // Baseline is near the bottom of glyphs (~18% ascender/descender offset)
-    const y = Math.max(0, pageHeight - baselineY - fontH * 0.88);
-    const h = fontH * 1.15;
+    const advLen = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
+    let x, y, w, h;
+    if (isVertical) {
+      // 90-degree rotated text (e.g., arXiv left-margin stamp or vertical chart Y-axis label)
+      w = fontH * 1.15;
+      h = advLen;
+      x = Math.max(0, t[1] > 0 ? rawX - fontH * 0.88 : rawX);
+      y = Math.max(0, t[1] > 0 ? pageHeight - baselineY - advLen : pageHeight - baselineY);
+    } else {
+      w = advLen;
+      h = fontH * 1.15;
+      x = rawX;
+      // Baseline is near the bottom of glyphs (~18% ascender/descender offset)
+      y = Math.max(0, pageHeight - baselineY - fontH * 0.88);
+    }
 
     // Skip far out-of-bounds artifacts
     if (x > pageWidth + 40 || x + w < -40 || y > pageHeight + 40 || y + h < -40) continue;
@@ -106,6 +121,9 @@ function buildLineSegments(boxes) {
       // Cap max horizontal join gap so adjacent columns/sideboxes NEVER merge into one line!
       const maxGap = Math.min(18, Math.max(9.5, avgH * 1.15));
       if (gap >= -avgH * 1.1 && gap <= maxGap) {
+        // Never glue tiny margin/gutter line numbers (e.g., 6pt "5, 10, 25" in reading passages) onto prose lines
+        const isTinyLineNum = box.fontH <= avgH * 0.72 && /^\d{1,3}$/.test(box.str.trim()) && gap >= 4;
+        if (isTinyLineNum) continue;
         // Avoid gluing a tiny caption onto a big display heading across a noticeable gap
         const sizeRatio = Math.max(avgH, box.fontH) / Math.max(1, minH);
         if (sizeRatio > 1.75 && gap > minH * 0.6) continue;
@@ -518,13 +536,22 @@ export function orderTextContentSpatially(textContent, pageWidth, pageHeight) {
     const raw = typeof item?.str === 'string' ? item.str : '';
     if (!raw) continue;
     const t = item.transform || [12, 0, 0, 12, 0, 0];
-    const fontH = Math.max(4, Math.hypot(t[2], t[3]) || Math.abs(item.height) || 12);
-    const x = Number(t[4]) || 0;
+    const isVertical = Math.abs(t[1]) > Math.abs(t[0]) * 1.5;
+    const fontH = Math.max(
+      4,
+      (isVertical ? Math.hypot(t[0], t[1]) : Math.hypot(t[2], t[3])) || Math.abs(item.height) || 12
+    );
+    const rawX = Number(t[4]) || 0;
     const baselineY = Number(t[5]) || 0;
-    const w = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
-    const y = Math.max(0, pageHeight - baselineY - fontH * 0.88);
+    const advLen = Math.max(1, Number(item.width) || raw.length * fontH * 0.48);
+    const x = isVertical ? Math.max(0, t[1] > 0 ? rawX - fontH * 0.88 : rawX) : rawX;
+    const w = isVertical ? fontH * 1.15 : advLen;
+    const h = isVertical ? advLen : fontH * 1.15;
+    const y = isVertical
+      ? Math.max(0, t[1] > 0 ? pageHeight - baselineY - advLen : pageHeight - baselineY)
+      : Math.max(0, pageHeight - baselineY - fontH * 0.88);
     const cx = x + w / 2;
-    const cy = y + fontH * 0.5;
+    const cy = y + h * 0.5;
 
     let bestBlock = null;
     let bestDist = Infinity;
@@ -669,8 +696,36 @@ function groupTocColumnRows(colBoxes) {
 }
 
 /**
+ * Count how many visual rows on a page look like tab-aligned (dot-free) Table of Contents entries:
+ * left-hand title text + right-aligned standalone page number on the same baseline.
+ */
+function countTabAlignedTocRows(boxes, pageWidth, pageHeight, totalPages) {
+  const body = boxes.filter((b) => b.y >= pageHeight * 0.04 && b.y <= pageHeight * 0.93 && b.fontH >= 7);
+  const rows = groupTocColumnRows(body);
+  let count = 0;
+  for (const vr of rows) {
+    if (vr.items.length < 2) continue;
+    vr.items.sort((a, b) => a.x - b.x);
+    const last = vr.items[vr.items.length - 1];
+    const first = vr.items[0];
+    const numStr = last.str.trim();
+    if (!/^\d{1,4}$/.test(numStr)) continue;
+    const num = Number(numStr);
+    if (num < 1 || num > totalPages) continue;
+    // Must sit noticeably to the right of the title text (tab-aligned page number column)
+    const prev = vr.items[vr.items.length - 2];
+    if (last.x - (prev.x + prev.w) >= 20 && last.x >= pageWidth * 0.45 && first.x <= pageWidth * 0.45) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Detect printed Table of Contents entries (chapters & sections) from early pages of a PDF
  * that lacks embedded PDF outline bookmarks (common in school textbooks & workbooks).
+ * Supports BOTH classic dotted-leader TOCs ("Chapitre 1 ...... 36") AND modern tab-aligned
+ * dot-free TOCs ("PREMIÈRE PARTIE    5") in single-column or 2-column layouts.
  *
  * @param {Array<{ pageNum: number, textContent: object, width: number, height: number }>} earlyPages
  * @param {number} totalPages
@@ -679,7 +734,7 @@ function groupTocColumnRows(colBoxes) {
 export function parsePrintedToc(earlyPages, totalPages = 1000) {
   const TOC_HEADING_RE = /\b(table\s+des\s+mati[èe]res|table\s+of\s+contents|sommaire|contents)\b/i;
   const SKIP_PAGE_RE = /\b(organisation\s+du\s+cahier|pr[ée]sentation\s+de\b|mode\s+d['’]emploi|how\s+to\s+use)\b/i;
-  const NOISE_RE = /^(reproduction\s+(interdite|prohibited)|table\s+des\s+mati|table\s+of\s+contents|sommaire|units|©|[ivxlc]{1,5})$/i;
+  const NOISE_RE = /^(reproduction\s+(interdite|prohibited)|table\s+des\s+mati[èe]res|table\s+of\s+contents|sommaire|contents|units|©|[ivxlc]{1,5})$/i;
 
   const tocPages = [];
   const entries = [];
@@ -694,23 +749,26 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
     const hasHeading = TOC_HEADING_RE.test(fullLower);
     const dotNumCount = (fullText.match(/\.{3,}\s*\d{1,4}\b/g) || []).length;
     const dotLeaderCount = (fullText.match(/\.{4,}/g) || []).length;
-    const hasTocLeaders = dotNumCount >= 2 || dotLeaderCount >= 3;
+    const tabRowCount = hasHeading || tocPages.length > 0
+      ? countTabAlignedTocRows(boxes, pg.width, pg.height, totalPages)
+      : 0;
+    const hasTocStructure = dotNumCount >= 2 || dotLeaderCount >= 3 || tabRowCount >= 4;
 
     // A book's Table of Contents is always one contiguous block of pages — once it ends, stop scanning!
     if (tocPages.length > 0 && pg.pageNum > tocPages[tocPages.length - 1] + 1) break;
 
-    if (SKIP_PAGE_RE.test(fullLower) && !(hasHeading && hasTocLeaders)) continue;
+    if (SKIP_PAGE_RE.test(fullLower) && !(hasHeading && hasTocStructure)) continue;
 
-    const isContinuation = tocPages.length > 0 && pg.pageNum === tocPages[tocPages.length - 1] + 1 && hasTocLeaders;
+    const isContinuation = tocPages.length > 0 && pg.pageNum === tocPages[tocPages.length - 1] + 1 && hasTocStructure;
 
     if (!hasHeading && !isContinuation) continue;
     // Skip cover/title pages or "Organisation du cahier" spreads without actual TOC entries
-    if (hasHeading && !hasTocLeaders) continue;
+    if (hasHeading && !hasTocStructure) continue;
 
     tocPages.push(pg.pageNum);
 
     // Filter out running header/footer bands
-    const bodyBoxes = boxes.filter((b) => b.y >= pg.height * 0.05 && b.y <= pg.height * 0.92);
+    const bodyBoxes = boxes.filter((b) => b.y >= pg.height * 0.035 && b.y <= pg.height * 0.93);
 
     // Split 2-column TOCs cleanly so left & right columns never merge across the gutter
     const colSplitX = findTocColumnSplit(bodyBoxes, pg.width, pg.height);
@@ -723,6 +781,7 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
 
     for (const colBoxes of columns) {
       const visualRows = groupTocColumnRows(colBoxes);
+      const colMinX = colBoxes.length ? Math.min(...colBoxes.map((b) => b.x)) : 0;
       let pendingHeading = null; // { text, baseline, isChapterLabel }
 
       for (const vr of visualRows) {
@@ -730,12 +789,12 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
         const rowText = vr.items.map((it) => it.str).join(' ').replace(/\s+/g, ' ').trim();
         if (!rowText || NOISE_RE.test(rowText)) continue;
         // Skip big page title banner ("table des matières", "Table of Contents")
-        if (vr.maxH >= 26 && TOC_HEADING_RE.test(rowText)) continue;
+        if (vr.maxH >= 13 && TOC_HEADING_RE.test(rowText) && rowText.length <= 32) continue;
 
         // Capture standalone "Chapitre N" / "Unit N" / "Module N" BEFORE page-number regex
         // so "Chapitre 2" is NEVER misparsed as title="Chapitre", page=2!
         if (/^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(rowText)) {
-          pendingHeading = { text: rowText, baseline: vr.baseline, isChapterLabel: true };
+          pendingHeading = { text: rowText, baseline: vr.baseline, x: vr.items[0].x, isChapterLabel: true };
           continue;
         }
 
@@ -746,20 +805,25 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
           // Capture wrapped 1st line of a chapter or section title directly above a numbered row
           if (
             rowText.length >= 3 &&
-            rowText.length <= 68 &&
+            rowText.length <= 78 &&
             !/^(grammar|project|extra|reading|vocabulary|l['’]univers\b|c['’]est\s+le\s+temps|compl[èe]tement\s+chrono)/i.test(rowText) &&
             vr.maxH < 18
           ) {
             const isChapterLabel = /^(chapitre|unit|module|partie)\s+\d{1,2}\b/i.test(rowText);
-            if (pendingHeading && vr.baseline - pendingHeading.baseline <= 32) {
+            if (
+              pendingHeading &&
+              vr.baseline - pendingHeading.baseline <= 32 &&
+              (pendingHeading.isChapterLabel || Math.abs(vr.items[0].x - pendingHeading.x) <= 14)
+            ) {
               const sep = /^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(pendingHeading.text) ? ' — ' : ' ';
               pendingHeading = {
                 text: `${pendingHeading.text}${sep}${rowText}`,
                 baseline: vr.baseline,
+                x: pendingHeading.x,
                 isChapterLabel: isChapterLabel || pendingHeading.isChapterLabel
               };
             } else {
-              pendingHeading = { text: rowText, baseline: vr.baseline, isChapterLabel };
+              pendingHeading = { text: rowText, baseline: vr.baseline, x: vr.items[0].x, isChapterLabel };
             }
           } else {
             pendingHeading = null;
@@ -794,8 +858,12 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
           return `${cap} ${num} — ${ch}`;
         });
 
-        // Attach pending wrapped chapter/section heading if directly above this row
-        if (pendingHeading && vr.baseline - pendingHeading.baseline <= 48) {
+        // Attach pending wrapped chapter/section heading if directly above & column-aligned with this row
+        if (
+          pendingHeading &&
+          vr.baseline - pendingHeading.baseline <= 48 &&
+          (pendingHeading.isChapterLabel || Math.abs(vr.items[0].x - pendingHeading.x) <= 14)
+        ) {
           const prefix = pendingHeading.text.trim();
           if (!title.toLowerCase().startsWith(prefix.toLowerCase())) {
             const isBareLabel = /^(chapitre|unit|module|partie)\s+\d{1,2}$/i.test(prefix);
@@ -808,11 +876,12 @@ export function parsePrintedToc(earlyPages, totalPages = 1000) {
         title = title.replace(/^(Chapitre|Unit|Module|Partie)\s+(\d{1,2})\s+(?!—|-|:)/i, '$1 $2 — ');
 
         // Determine hierarchy level (0 = chapter/unit/major section, 1 = subsection)
+        const isIndented = vr.items[0].x - colMinX >= 18;
         const isMajor =
-          /^(chapitre|unit|partie|module|la\s+bo[îi]te|grammar|reference|tout\s+a\s+commenc|carte\s*:|glossaire|sources|annexe|outils|index\b)/i.test(title) ||
+          /^(chapitre|unit|partie|premi[èe]re\s+partie|deuxi[èe]me\s+partie|troisi[èe]me\s+partie|module|introduction|pr[ée]sentation|progression|la\s+bo[îi]te|grammar|reference|tout\s+a\s+commenc|carte\s*:|glossaire|sources|annexe|outils|index\b)/i.test(title) ||
           /^[A-ZÀ-Ý0-9\s'’!?:-]{5,}$/.test(title) ||
           vr.maxH >= 14;
-        const isSub = /^(\d+\.\d+|\d+\.\s|gros\s+plan|outil\s+\d|investigation|synth[èe]se|faire\s+le\s+point|[àa]\s+l['’][ée]preuve|le\s+vrai\s+du\s+faux|et\s+l['’]histoire|les\s+faits)/i.test(title);
+        const isSub = isIndented || /^(\d+\.\d+|\d+\.\s|gros\s+plan|outil\s+\d|investigation|synth[èe]se|faire\s+le\s+point|[àa]\s+l['’][ée]preuve|le\s+vrai\s+du\s+faux|et\s+l['’]histoire|les\s+faits)/i.test(title);
         const level = isMajor && !isSub ? 0 : 1;
 
         const dedupKey = `${title.toLowerCase()}::${printedPage}`;

@@ -784,4 +784,80 @@ test('parsePrintedToc handles single-column FR chapters, 2-column TOCs, and EN U
     ]),
     11
   );
+
+  // 4) Dot-free tab-aligned TOC (like Quebec Ministry of Education PFEQ PDFs)
+  const tabToc = {
+    pageNum: 2,
+    width: 612,
+    height: 792,
+    textContent: {
+      items: [
+        mkItem('Table des matières', 231, 29, 13.5, 125),
+        mkItem('Présentation', 52, 83, 11, 64),
+        mkItem('4', 530, 86, 9, 5),
+        mkItem('PREMIÈRE PARTIE : LES MODES DE DISCOURS', 52, 109, 11, 254),
+        mkItem('5', 530, 112, 9, 5),
+        mkItem('1. La description dans les textes', 82, 149, 10.5, 220),
+        mkItem('6', 530, 151, 9, 5),
+        mkItem('2. L’explication dans les textes', 82, 169, 10.5, 215),
+        mkItem('12', 525, 171, 9, 10),
+        mkItem('DEUXIÈME PARTIE : LES RESSOURCES', 52, 200, 11, 240),
+        mkItem('43', 525, 202, 9, 10)
+      ]
+    }
+  };
+  const parsedTab = parsePrintedToc([tabToc], 89);
+  assert.deepEqual(parsedTab.tocPages, [2]);
+  assert.equal(parsedTab.entries.length, 5);
+  assert.equal(parsedTab.entries[1].title, 'PREMIÈRE PARTIE : LES MODES DE DISCOURS');
+  assert.equal(parsedTab.entries[1].level, 0);
+  assert.equal(parsedTab.entries[2].level, 1);
+  assert.equal(parsedTab.entries[4].printedPage, 43);
+});
+
+test('extractSpatialBlocks keeps 2-column articles with center-gutter line numbers & 90-deg rotated watermarks isolated', () => {
+  const W = 612;
+  const H = 792;
+  const mk = (str, x, topY, h = 11, w = null) => ({
+    str,
+    transform: [h, 0, 0, h, x, H - topY - h * 0.88],
+    width: w ?? Math.max(8, str.length * h * 0.45),
+    height: h
+  });
+
+  // Two-column reading passage with tiny 6pt line number "25" sitting in the center gutter
+  // PLUS a 90-degree rotated arXiv-style left-margin watermark
+  const tc = {
+    items: [
+      // Left column (x=104..321)
+      mk('Reina Iizuka is a philosophy student.', 104, 380, 11, 215),
+      mk('university team, the Bisons. Red-shirted', 104, 396, 11, 217),
+      mk('players practise with the squad.', 104, 412, 11, 200),
+      // Tiny 6pt center-gutter line number "25" (x=330..338)
+      mk('25', 330, 399, 6, 8),
+      // Right column (x=342..560)
+      mk('she never had an issue being accepted', 342, 380, 11, 215),
+      mk('by her male counterparts on the field.', 342, 396, 11, 215),
+      mk('She faces a huge uphill battle daily.', 342, 412, 11, 210),
+      // 90-degree rotated vertical watermark on far left margin (x=32)
+      {
+        str: 'arXiv:1706.03762v7 [cs.CL] 2 Aug 2023',
+        transform: [0, 20, -20, 0, 32, 220],
+        width: 340,
+        height: 20
+      }
+    ]
+  };
+
+  const blocks = extractSpatialBlocks(tc, W, H);
+  // Watermark must have thin vertical bbox (w < 30), NOT a 340pt horizontal box cutting across columns!
+  const wm = blocks.find((b) => b.text.includes('arXiv:'));
+  assert.ok(wm && wm.bbox.w < 30, `Rotated watermark should stay thin vertically, got w=${wm?.bbox.w}`);
+
+  // Left and right columns must stay completely separate blocks
+  const leftBlk = blocks.find((b) => b.text.includes('Reina Iizuka'));
+  const rightBlk = blocks.find((b) => b.text.includes('counterparts'));
+  assert.ok(leftBlk && rightBlk && leftBlk.id !== rightBlk.id);
+  assert.ok(!leftBlk.text.includes('counterparts'), 'Left column must not merge with right column');
+  assert.ok(leftBlk.text.includes('players practise'), 'Left column must stay contiguous across gutter line number');
 });
