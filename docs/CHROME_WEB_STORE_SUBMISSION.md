@@ -102,8 +102,9 @@ This creates `dist/fluovox-cws-v1.0.1.zip` (excluding `shared/local-defaults.jso
 
 | Permission | Copy-Paste Justification |
 | :--- | :--- |
-| **`storage` & `unlimitedStorage`** | Stores user preferences locally (preferred voices, reading speed per language, reader theme, and optional user-provided Azure Speech key) and caches optional offline neural voice models (Piper ONNX, ~18–60 MB each) in Chrome local cache storage so the extension works offline. |
-| **`activeTab`** | Allows toolbar popup actions (reading selected text or opening the current PDF URL in Fluovox's built-in PDF.js reader) only when the user clicks the extension icon. |
+| **`storage` & `unlimitedStorage`** | Stores user preferences locally (preferred voices, reading speed per language, reader theme, and optional user-provided Azure Speech key), caches optional offline neural voice models (Piper ONNX, ~18–60 MB each), and stores recently opened PDF workbooks locally in IndexedDB ("Recent Workbooks") so students can resume school PDFs offline in 1 click without cloud upload. |
+| **`activeTab`** | Allows toolbar popup actions (reading selected text or opening the current PDF URL in Fluovox's built-in PDF.js reader) when the user clicks the extension icon. |
+| **`tabs`** | Allows the toolbar popup to detect when the active tab is a PDF inside Chrome's built-in PDF viewer (including `chrome-native://pdf` on Android/GoogleBook Chrome) so the user can open that PDF directly in Fluovox in 1 click, and syncs settings changes across open tabs. No browsing history is ever collected or transmitted. |
 | **`contextMenus`** | Adds two right-click menu options: "Read with Fluovox" (for selected text, including inside Chrome's native PDF viewer) and "Open PDF in Fluovox". |
 | **`offscreen`** | Plays synthesized speech audio and runs the vendored speech/ONNX engines inside an isolated MV3 offscreen document so playback is unaffected by webpage CSP restrictions and continues smoothly across pages. |
 | **`sidePanel`** | Provides a docked companion panel showing synchronized word-by-word karaoke highlighting (essential for PDFs and Google Docs) and an offline phonetic writing pad. |

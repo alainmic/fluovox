@@ -36,6 +36,7 @@
     "storage",
     "unlimitedStorage",
     "activeTab",
+    "tabs",
     "contextMenus",
     "offscreen",
     "sidePanel",

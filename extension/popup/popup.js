@@ -1,5 +1,6 @@
 import { loadSettings, getPlatformShortcuts, applyDocumentTheme } from '../shared/config.js';
 import { isPdfTab } from '../shared/pdf-url.js';
+import { listWorkbooks } from '../shared/pdf-library.js';
 
 const engineBadge = document.getElementById('engineBadge');
 const readSelBtn = document.getElementById('readSelBtn');
@@ -11,6 +12,9 @@ const writingToggleRow = document.getElementById('writingToggleRow');
 const writingToggleLabel = document.getElementById('writingToggleLabel');
 const writingAssistToggle = document.getElementById('writingAssistToggle');
 const optionsBtn = document.getElementById('optionsBtn');
+const recentBooksSection = document.getElementById('recentBooksSection');
+const recentBooksTitle = document.getElementById('recentBooksTitle');
+const recentBooksList = document.getElementById('recentBooksList');
 const hintBox = document.getElementById('hintBox');
 const kbdQuick = document.getElementById('kbdQuick');
 const kbdGlobal = document.getElementById('kbdGlobal');
@@ -42,6 +46,9 @@ function applyPopupLanguage(lang, keys) {
   toggleBarBtn.textContent = isEn ? '🎛 Show / hide floating bar' : '🎛 Afficher / réduire la barre flottante';
   writingToggleLabel.textContent = isEn ? '✍️ Writing helper (web fields)' : "✍️ Aide à l'écriture (champs web)";
   optionsBtn.textContent = isEn ? '⚙ Settings, Voices & Local AI' : '⚙ Paramètres, Voix Québec & IA Locale';
+  if (recentBooksTitle) {
+    recentBooksTitle.textContent = isEn ? '📚 Recent Workbooks' : '📚 Mes cahiers récents';
+  }
   hintBox.innerHTML = isEn
     ? `Quick shortcut: <span class="kbd">${keys.readQuick}</span> or <span class="kbd">${keys.readGlobal}</span> to read selected text.`
     : `Raccourci rapide : <span class="kbd">${keys.readQuick}</span> ou <span class="kbd">${keys.readGlobal}</span> pour lire le texte sélectionné.`;
@@ -155,6 +162,35 @@ async function init() {
     readerBtn.textContent = isEn
       ? '📖 Open this PDF in Fluovox Reader'
       : '📖 Ouvrir ce PDF dans le Lecteur Fluovox';
+  }
+
+  // Show up to 3 most recently opened local workbooks for instant 1-click resume
+  const recentBooks = await listWorkbooks(3);
+  if (recentBooks.length && recentBooksSection && recentBooksList) {
+    recentBooksList.innerHTML = '';
+    for (const book of recentBooks) {
+      const btn = document.createElement('button');
+      btn.className = 'recent-book-btn';
+      btn.title = book.name;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'recent-book-name';
+      nameSpan.textContent = `📕 ${book.name.replace(/\.pdf$/i, '')}`;
+      const pgSpan = document.createElement('span');
+      pgSpan.className = 'recent-book-pg';
+      pgSpan.textContent = `p. ${book.lastPage || 1}`;
+      btn.appendChild(nameSpan);
+      btn.appendChild(pgSpan);
+      btn.addEventListener('click', () => {
+        chrome.runtime.sendMessage({
+          type: 'LISEUR_OPEN_READER',
+          libId: book.id,
+          openerIndex: activeTab?.index
+        });
+        window.close();
+      });
+      recentBooksList.appendChild(btn);
+    }
+    recentBooksSection.classList.remove('hidden');
   }
 }
 

@@ -496,6 +496,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case 'LISEUR_OPEN_READER': {
           const params = new URLSearchParams();
+          if (msg.libId) params.set('libId', msg.libId);
           if (msg.url) params.set('url', msg.url);
           if (msg.title) params.set('title', msg.title);
           if (msg.text) {

@@ -459,13 +459,42 @@ try {
   const fileCardTitle = await filePdfPage.textContent('#urlAccessTitle');
   assert.ok(fileCardTitle.includes('sample-school-reading.pdf'), `Expected filename in local PDF helper, got: ${fileCardTitle}`);
 
-  console.log(`  ✓ 6. Visual PDF.js Viewer (${visualPdfInfo.w}x${visualPdfInfo.h} canvas + TextLayer + direct HTTP/CORS/file:// open) & Calm Text mode (${pdfSents.length} sentences) verified`);
+  // 6c. Offline Recent Workbooks library (IndexedDB auto-save, shelf card, popup quick-resume, & Android content:// auto-match!)
+  await directPdfPage.click('#libraryHomeBtn');
+  await directPdfPage.waitForSelector('#librarySection.show .library-card', { timeout: 8000 });
+  const shelfInfo = await directPdfPage.evaluate(() => {
+    const cards = [...document.querySelectorAll('#libraryGrid .library-card')];
+    return {
+      count: cards.length,
+      names: cards.map((c) => c.querySelector('.library-name')?.textContent?.trim() || '')
+    };
+  });
+  assert.ok(shelfInfo.count >= 1, 'Expected at least 1 saved workbook card in #libraryGrid');
+  assert.ok(
+    shelfInfo.names.some((n) => n.includes('sample-school-reading')),
+    `Expected sample-school-reading in Recent Workbooks shelf, got: ${shelfInfo.names}`
+  );
 
-  // 7. Popup page + quick inline writing helper toggle (syncs live to open web tabs)
+  // Verify Android chrome-native://pdf/link?url=content://... auto-opens the matching saved workbook from IndexedDB!
+  const contentMatchPage = await context.newPage();
+  monitor(contentMatchPage, 'reader-content-match');
+  const contentNativeUrl = `chrome-native://pdf/link?url=${encodeURIComponent('content://media/external/downloads/66092')}`;
+  await contentMatchPage.goto(
+    `chrome-extension://${extId}/reader/reader.html?url=${encodeURIComponent(contentNativeUrl)}&title=${encodeURIComponent('sample-school-reading.pdf')}`,
+    { waitUntil: 'domcontentloaded' }
+  );
+  await contentMatchPage.waitForSelector('.pdf-page-slot[data-page="1"][data-rendered="1"]', { timeout: 10000 });
+
+  console.log(`  ✓ 6. Visual PDF.js Viewer (${visualPdfInfo.w}x${visualPdfInfo.h} canvas + TextLayer + direct HTTP/CORS/chrome-native open + Offline Library) & Calm Text mode (${pdfSents.length} sentences) verified`);
+
+  // 7. Popup page + quick inline writing helper toggle + Recent Workbooks list (syncs live to open web tabs)
   const popupPage = await context.newPage();
   monitor(popupPage, 'popup');
   await popupPage.goto(`chrome-extension://${extId}/popup/popup.html`, { waitUntil: 'networkidle' });
   assert.ok((await popupPage.textContent('body')).includes('Fluovox'));
+  await popupPage.waitForSelector('#recentBooksSection:not(.hidden) .recent-book-btn', { timeout: 6000 });
+  const popupRecentText = await popupPage.textContent('#recentBooksList');
+  assert.ok(popupRecentText.includes('sample-school-reading'), `Expected recent workbook in popup, got: ${popupRecentText}`);
   assert.equal(await popupPage.isChecked('#writingAssistToggle'), true);
   // Confirm zero switch animation on popup open (no .animate class until user clicks)
   const noOpenAnimOn = await popupPage.evaluate(() => {

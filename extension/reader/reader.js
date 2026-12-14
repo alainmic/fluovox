@@ -11,6 +11,16 @@ import {
 } from '../shared/pdf-layout.js';
 import { loadSettings, saveSettings, resolveIsDarkMode, syncSystemDarkPreference } from '../shared/config.js';
 import { resolvePdfOpenTarget } from '../shared/pdf-url.js';
+import {
+  buildLibraryId,
+  formatBytes,
+  saveWorkbookToLibrary,
+  updateWorkbookMeta,
+  listWorkbooks,
+  findWorkbookByName,
+  getWorkbookFromLibrary,
+  deleteWorkbookFromLibrary
+} from '../shared/pdf-library.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdfjs/pdf.worker.min.mjs');
 
@@ -31,6 +41,7 @@ const el = {
   noticeBar: document.getElementById('noticeBar'),
 
   pdfToolbar: document.getElementById('pdfToolbar'),
+  libraryHomeBtn: document.getElementById('libraryHomeBtn'),
   toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
   pdfTitleChip: document.getElementById('pdfTitleChip'),
   prevPageBtn: document.getElementById('prevPageBtn'),
@@ -66,6 +77,10 @@ const el = {
   urlAccessTitle: document.getElementById('urlAccessTitle'),
   urlAccessBody: document.getElementById('urlAccessBody'),
   urlAccessActions: document.getElementById('urlAccessActions'),
+  librarySection: document.getElementById('librarySection'),
+  libraryTitle: document.getElementById('libraryTitle'),
+  librarySub: document.getElementById('librarySub'),
+  libraryGrid: document.getElementById('libraryGrid'),
   dropzone: document.getElementById('dropzone'),
   pickPdfBtn: document.getElementById('pickPdfBtn'),
   pdfFileInput: document.getElementById('pdfFileInput'),
@@ -102,6 +117,8 @@ let docSentences = [];
 let pdfDoc = null;
 let pdfTitle = 'Document PDF';
 let pdfStorageKey = '';
+let activeLibraryId = null;
+let coverThumbSavedForId = null;
 let pdfNumPages = 0;
 let currentPage = 1;
 let pdfScale = 1.2;
@@ -212,23 +229,130 @@ async function getSavedPdfPage(key) {
 
 let savePageTimer = null;
 function scheduleSavePdfPage(pageNum) {
-  if (!pdfStorageKey) return;
+  if (!pdfStorageKey && !activeLibraryId) return;
   if (savePageTimer) clearTimeout(savePageTimer);
   savePageTimer = setTimeout(async () => {
     try {
-      const res = await chrome.storage.local.get('fluovoxPdfLastPage');
-      const map = { ...(res?.fluovoxPdfLastPage || {}) };
-      map[pdfStorageKey] = pageNum;
-      // Cap stored entries to 30 most recent PDFs
-      const keys = Object.keys(map);
-      if (keys.length > 30) {
-        for (const oldKey of keys.slice(0, keys.length - 30)) delete map[oldKey];
+      if (pdfStorageKey) {
+        const res = await chrome.storage.local.get('fluovoxPdfLastPage');
+        const map = { ...(res?.fluovoxPdfLastPage || {}) };
+        map[pdfStorageKey] = pageNum;
+        // Cap stored entries to 30 most recent PDFs
+        const keys = Object.keys(map);
+        if (keys.length > 30) {
+          for (const oldKey of keys.slice(0, keys.length - 30)) delete map[oldKey];
+        }
+        await chrome.storage.local.set({ fluovoxPdfLastPage: map });
       }
-      await chrome.storage.local.set({ fluovoxPdfLastPage: map });
+      if (activeLibraryId) {
+        await updateWorkbookMeta(activeLibraryId, { lastPage: pageNum });
+      }
     } catch {
       // ignore
     }
   }, 450);
+}
+
+// =========================================================================
+// OFFLINE RECENT WORKBOOKS SHELF (INDEXEDDB)
+// =========================================================================
+
+async function renderLibraryShelf() {
+  if (!el.librarySection || !el.libraryGrid) return;
+  const books = await listWorkbooks(12);
+  el.libraryGrid.innerHTML = '';
+  if (!books.length) {
+    el.librarySection.classList.remove('show');
+    return;
+  }
+  for (const book of books) {
+    const card = document.createElement('div');
+    card.className = 'library-card';
+    card.dataset.libId = book.id;
+
+    const thumb = document.createElement('div');
+    thumb.className = 'library-thumb';
+    if (book.thumbDataUrl) {
+      const img = document.createElement('img');
+      img.src = book.thumbDataUrl;
+      img.alt = book.name;
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = '📕';
+    }
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'library-name';
+    nameEl.textContent = book.name.replace(/\.pdf$/i, '');
+    nameEl.title = book.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'library-meta';
+    const pgSpan = document.createElement('span');
+    pgSpan.textContent = `Page ${book.lastPage || 1} / ${book.numPages || '?'}`;
+    const szSpan = document.createElement('span');
+    szSpan.textContent = formatBytes(book.size, uiLang);
+    metaEl.appendChild(pgSpan);
+    metaEl.appendChild(szSpan);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'library-del';
+    delBtn.title = isEn() ? 'Remove from local library' : 'Retirer de Mes cahiers';
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      await deleteWorkbookFromLibrary(book.id);
+      await renderLibraryShelf();
+    });
+
+    card.appendChild(delBtn);
+    card.appendChild(thumb);
+    card.appendChild(nameEl);
+    card.appendChild(metaEl);
+    card.addEventListener('click', () => openWorkbookById(book.id));
+    el.libraryGrid.appendChild(card);
+  }
+  el.librarySection.classList.add('show');
+}
+
+async function openWorkbookById(libId) {
+  showNotice(isEn() ? 'Opening saved workbook…' : 'Ouverture du cahier enregistré…');
+  const found = await getWorkbookFromLibrary(libId);
+  if (!found?.blob) {
+    showNotice(
+      isEn()
+        ? 'This workbook is no longer in local storage. Choose the PDF file below.'
+        : "Ce cahier n'est plus en mémoire locale. Choisis le fichier PDF ci-dessous.",
+      4500
+    );
+    await renderLibraryShelf();
+    return;
+  }
+  const buf = await found.blob.arrayBuffer();
+  await loadPdfData({ data: new Uint8Array(buf) }, found.meta.name, {
+    libraryId: found.meta.id,
+    initialPage: found.meta.lastPage
+  });
+}
+
+async function captureCoverThumbnail(libId) {
+  if (!pdfDoc || !libId || coverThumbSavedForId === libId) return;
+  coverThumbSavedForId = libId;
+  try {
+    const page = await pdfDoc.getPage(1);
+    const vp1 = page.getViewport({ scale: 1 });
+    const thumbScale = 160 / Math.max(1, vp1.width);
+    const viewport = page.getViewport({ scale: thumbScale });
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.floor(viewport.width));
+    c.height = Math.max(1, Math.floor(viewport.height));
+    const ctx = c.getContext('2d', { alpha: false });
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const thumbDataUrl = c.toDataURL('image/jpeg', 0.72);
+    await updateWorkbookMeta(libId, { thumbDataUrl });
+  } catch {
+    // ignore thumbnail generation error
+  }
 }
 
 // =========================================================================
@@ -805,11 +929,13 @@ async function buildOutlineTree() {
   }
 }
 
-async function loadPdfData(source, title = 'Document PDF') {
+async function loadPdfData(source, title = 'Document PDF', { blobForLibrary = null, libraryId = null, initialPage = null } = {}) {
   showNotice(isEn() ? 'Opening PDF…' : 'Ouverture du PDF en cours…');
   chrome.runtime.sendMessage({ type: 'LISEUR_STOP' }).catch(() => {});
   readerSessionActive = false;
   activeReading = null;
+  activeLibraryId = libraryId || (blobForLibrary ? buildLibraryId(title, blobForLibrary.size) : null);
+  coverThumbSavedForId = null;
 
   try {
     cleanupPdfViewer();
@@ -925,12 +1051,40 @@ async function loadPdfData(source, title = 'Document PDF') {
 
     buildOutlineTree();
 
-    const savedPage = await getSavedPdfPage(pdfStorageKey);
+    const storedPage = await getSavedPdfPage(pdfStorageKey);
+    const savedPage = Math.max(
+      1,
+      Math.min(pdfNumPages, Number(initialPage) > 1 ? Number(initialPage) : storedPage)
+    );
     currentPage = savedPage;
     updatePageNavUI();
     el.playBtn.disabled = false;
 
     await goToPage(savedPage, { instant: true });
+
+    // Cache workbook locally in IndexedDB in the background so it reopens in 1 click next time!
+    if (blobForLibrary) {
+      const targetId = activeLibraryId;
+      saveWorkbookToLibrary({
+        id: targetId,
+        name: title,
+        blob: blobForLibrary,
+        numPages: pdfNumPages,
+        lastPage: savedPage
+      }).then((saved) => {
+        if (saved?.id) {
+          activeLibraryId = saved.id;
+          if (!saved.thumbDataUrl) captureCoverThumbnail(saved.id);
+        }
+      }).catch(() => {});
+    } else if (activeLibraryId) {
+      updateWorkbookMeta(activeLibraryId, { numPages: pdfNumPages, lastPage: savedPage })
+        .then((meta) => {
+          if (meta && !meta.thumbDataUrl) captureCoverThumbnail(meta.id);
+        })
+        .catch(() => {});
+    }
+
     if (savedPage > 1) {
       showNotice(
         isEn()
@@ -1654,22 +1808,27 @@ const openFilePicker = () => el.pdfFileInput.click();
 el.pickPdfBtn.addEventListener('click', openFilePicker);
 el.loadNewBtn.addEventListener('click', openFilePicker);
 
-el.backDropBtn.addEventListener('click', () => {
+const returnToLibraryHome = () => {
   chrome.runtime.sendMessage({ type: 'LISEUR_STOP' });
   readerSessionActive = false;
   activeReading = null;
+  activeLibraryId = null;
   cleanupPdfViewer();
   viewMode = 'empty';
   el.docCard.classList.remove('show');
   el.dropzone.style.display = 'block';
   updateToolbarVisibility();
-});
+  renderLibraryShelf();
+};
+
+el.backDropBtn.addEventListener('click', returnToLibraryHome);
+el.libraryHomeBtn?.addEventListener('click', returnToLibraryHome);
 
 el.pdfFileInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   const buf = await file.arrayBuffer();
-  await loadPdfData({ data: new Uint8Array(buf) }, file.name);
+  await loadPdfData({ data: new Uint8Array(buf) }, file.name, { blobForLibrary: file });
   e.target.value = '';
 });
 
@@ -1695,7 +1854,7 @@ document.addEventListener('drop', async (e) => {
   const file = e.dataTransfer?.files?.[0];
   if (file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf')) {
     const buf = await file.arrayBuffer();
-    await loadPdfData({ data: new Uint8Array(buf) }, file.name);
+    await loadPdfData({ data: new Uint8Array(buf) }, file.name, { blobForLibrary: file });
   }
 });
 
@@ -1832,10 +1991,18 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
 
   // Case 0: Android / GoogleBook content:// URI (unwrapped from chrome-native://pdf/link?url=content://...)
   if (target.kind === 'content') {
+    // If this workbook was already opened once before, auto-open it instantly from the local offline library!
+    const cachedBook = await findWorkbookByName(target.title);
+    if (cachedBook?.id) {
+      await openWorkbookById(cachedBook.id);
+      return;
+    }
+
     showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
     try {
       const data = await fetchPdfBytes(target.fetchUrl, false);
-      await loadPdfData({ data }, target.title);
+      const blob = new Blob([data], { type: 'application/pdf' });
+      await loadPdfData({ data }, target.title, { blobForLibrary: blob });
       return;
     } catch {
       showNotice(null);
@@ -1844,11 +2011,11 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
           ? `📄 Open "${target.title}" in Fluovox`
           : `📄 Ouvrir « ${target.title} » dans Fluovox`,
         body: isEn()
-          ? 'Android Chrome protects local content:// PDFs from direct extension reads. Pick the file below (it is usually right at the top of Downloads / Recent) to open it in Fluovox.'
-          : 'Chrome sur Android empêche les extensions de lire directement un fichier local « content:// ». Sélectionne-le ci-dessous (il se trouve tout en haut de Téléchargements / Récents) pour l’ouvrir dans Fluovox.',
+          ? 'Android Chrome prevents extensions from reading local content:// downloads directly. Pick the file once below — Fluovox will save it locally in "Recent Workbooks" so next time it opens in 1 click from the popup!'
+          : 'Chrome sur Android empêche les extensions de lire directement un téléchargement local « content:// ». Choisis le fichier une seule fois ci-dessous : Fluovox le mémorisera localement dans « Mes cahiers récents » pour l’ouvrir en 1 clic la prochaine fois !',
         buttons: [
           {
-            label: isEn() ? '📄 Choose PDF file' : '📄 Choisir le fichier PDF',
+            label: isEn() ? '📄 Choose PDF file (saved for 1-click next time)' : '📄 Choisir le PDF (mémorisé pour 1 clic ensuite)',
             primary: true,
             onClick: () => el.pdfFileInput.click()
           }
@@ -1949,7 +2116,8 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
     try {
       const data = await fetchPdfBytes(target.fetchUrl, false);
-      await loadPdfData({ data }, target.title);
+      const blob = new Blob([data], { type: 'application/pdf' });
+      await loadPdfData({ data }, target.title, { blobForLibrary: blob });
     } catch {
       showNotice(null);
       showUrlAccessCard({
@@ -1989,7 +2157,8 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     showNotice(isEn() ? `Loading "${target.title}"…` : `Chargement de « ${target.title} »…`);
     try {
       const data = await fetchPdfBytes(target.fetchUrl, true);
-      await loadPdfData({ data }, target.title);
+      const blob = new Blob([data], { type: 'application/pdf' });
+      await loadPdfData({ data }, target.title, { blobForLibrary: blob });
       return;
     } catch (err) {
       showNotice(
@@ -2006,7 +2175,8 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     showNotice(isEn() ? `Opening "${target.title}"…` : `Ouverture de « ${target.title} »…`);
     try {
       const data = await fetchPdfBytes(target.fetchUrl, false);
-      await loadPdfData({ data }, target.title);
+      const blob = new Blob([data], { type: 'application/pdf' });
+      await loadPdfData({ data }, target.title, { blobForLibrary: blob });
       return;
     } catch {
       // Blocked by CORS or login cookies — offer clean 1-click host permission grant below!
@@ -2073,6 +2243,9 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     el.loadPasteBtn.textContent = '📝 Read pasted text below';
     el.backDropBtn.textContent = 'Load another document';
     el.backToPdfBtn.textContent = '🖼️ Back to PDF page';
+    if (el.libraryHomeBtn) el.libraryHomeBtn.textContent = '📚 My Workbooks';
+    if (el.libraryTitle) el.libraryTitle.textContent = '📚 Recent Workbooks';
+    if (el.librarySub) el.librarySub.textContent = 'Stored locally on this device · auto-resumes last page';
     el.toggleSidebarBtn.textContent = '📑 Pages';
     el.tabThumbsBtn.textContent = '🖼️ Pages';
     el.tabOutlineBtn.textContent = '📑 Chapters';
@@ -2081,6 +2254,7 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
     el.pdfSelReadBtn.textContent = '▶ Read selection';
   }
   updateToolbarVisibility();
+  renderLibraryShelf();
 
   chrome.runtime.sendMessage({ type: 'LISEUR_GET_STATE' }, (resp) => {
     if (resp?.ok && resp.state) {
@@ -2090,11 +2264,14 @@ async function openPdfFromActiveUrl(rawUrl, rawTitle = '') {
   });
 
   const params = new URLSearchParams(location.search);
+  const libIdParam = params.get('libId');
   const urlParam = params.get('url');
   const titleParam = params.get('title') || '';
   const fromParam = params.get('from');
 
-  if (urlParam) {
+  if (libIdParam) {
+    await openWorkbookById(libIdParam);
+  } else if (urlParam) {
     await openPdfFromActiveUrl(urlParam, titleParam);
   } else if (fromParam === 'selection') {
     const stored = await chrome.storage.session.get('liseurReaderText');

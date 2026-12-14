@@ -32,6 +32,7 @@ import {
   resolvePdfOpenTarget,
   unwrapChromeNativePdfUrl
 } from '../extension/shared/pdf-url.js';
+import { buildLibraryId, formatBytes } from '../extension/shared/pdf-library.js';
 import { detectLanguage } from '../extension/shared/lang-detect.js';
 import {
   AZURE_VOICES,
@@ -935,4 +936,11 @@ test('isPdfTab & resolvePdfOpenTarget detect web, file://, and Google Drive PDFs
   assert.equal(webTarget.title, 'Guide 2026.pdf');
   assert.deepEqual(webTarget.requiredOrigins, ['https://cdn-contenu.quebec.ca/*']);
   assert.equal(inferPdfTitle('https://example.org/file/99', 'Cahier.pdf - Google Chrome'), 'Cahier.pdf');
+
+  // Offline PDF library helpers
+  assert.equal(buildLibraryId('  Completement   Chrono.PDF ', 145123456), 'completement chrono.pdf::145123456');
+  assert.equal(formatBytes(138 * 1024 * 1024, 'fr'), '138 Mo');
+  assert.equal(formatBytes(138 * 1024 * 1024, 'en'), '138 MB');
+  assert.equal(formatBytes(2500 * 1024, 'fr'), '2.4 Mo');
+  assert.equal(formatBytes(42 * 1024, 'fr'), '42 Ko');
 });
